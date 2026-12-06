@@ -12,6 +12,7 @@ import type { SourceConnection } from './interfaces/SourceConnection.mjs';
 import type { Bounds } from './interfaces/Bounds.mjs';
 import type { ConnectionStyle, DiagramObjectStyle } from './interfaces/DiagramStyle.mjs';
 import type { DrawioOptions } from './interfaces/DrawioOptions.mjs';
+import type { DeleteImpact } from './interfaces/DeleteImpact.mjs';
 import { ArchimateValidationError } from './interfaces/ValidationIssue.mjs';
 import type { ValidationIssue, ValidationIssueCode } from './interfaces/ValidationIssue.mjs';
 import { ArchimateParseError } from './interfaces/ArchimateParseError.mjs';
@@ -32,6 +33,7 @@ import {
   folderType,
   elementTypeToFolderKey,
   isArchimateModelType,
+  isArchimateViewType,
   canvasModelTypes,
   archimateNamespace,
   canvasNamespace,
@@ -354,6 +356,95 @@ export class Archimate {
     this.removeWithDeletedElements(deletedIds);
     this.index.clear();
     return found;
+  }
+
+  /**
+   * Works out what deleting the elements, relationships and views with these ids would remove, without changing the
+   * model, for example to confirm a delete with a user: the same as `deleteElement` or `deleteElements` removes for
+   * elements and relationships, and `deleteView` for views, including the relationships attached to a deleted one and
+   * what goes from the views that remain. Ids not found are skipped.
+   */
+  public deleteImpact(ids: Iterable<string>): DeleteImpact {
+    const deleted = new Set<string>();
+    for (const id of ids) if (this.index.element(id)) deleted.add(id);
+    return this.impactOf(deleted, []);
+  }
+
+  /**
+   * Works out what `deleteFolder` would remove, without changing the model: the folder and its subfolders, the
+   * elements, relationships or views placed in them, and everything removed along with those. Returns null when there
+   * is no folder with that id; throws when it is a top-level folder, as `deleteFolder` does.
+   */
+  public deleteFolderImpact(folderId: string): DeleteImpact | null {
+    const location = this.locateFolder(folderId);
+    if (!location) return null;
+    if (!location.parent) throw new Error(`Folder "${folderId}" is a top-level folder and cannot be deleted.`);
+
+    const folders: string[] = [];
+    const listed = new Set<string>();
+    const collect = (folder: Folder): void => {
+      folders.push(folder.id);
+      for (const id of folder.elementIds || []) listed.add(id);
+      for (const nested of folder.folders || []) collect(nested);
+    };
+    collect(location.folder as Folder);
+    const deleted = new Set(
+      (this.model[location.folderKey].elements || []).filter(element => listed.has(element.id)).map(element => element.id)
+    );
+    return this.impactOf(deleted, folders);
+  }
+
+  /**
+   * What deleting the elements, relationships and views with these ids removes. The views that remain are changed on
+   * copies, by the same functions the deletes use.
+   */
+  private impactOf(deleted: ReadonlySet<string>, folders: string[]): DeleteImpact {
+    const relationshipIds = new Set<string>();
+    const pending = [...deleted];
+    for (let id = pending.pop(); id !== undefined; id = pending.pop()) {
+      if (this.index.element(id)?.folderKey === 'relations') relationshipIds.add(id);
+      for (const relationship of this.index.relationshipsOf(id)) {
+        if (relationshipIds.has(relationship.id)) continue;
+        relationshipIds.add(relationship.id);
+        pending.push(relationship.id);
+      }
+    }
+
+    const elements: string[] = [];
+    const views: string[] = [];
+    for (const folderKey of Object.keys(this.model) as FolderKey[]) {
+      if (folderKey === 'relations') continue;
+      for (const element of this.model[folderKey].elements || []) {
+        if (!deleted.has(element.id)) continue;
+        (folderKey === 'diagrams' && isArchimateViewType(element.type) ? views : elements).push(element.id);
+      }
+    }
+    const relationships = (this.model.relations.elements || []).filter(r => relationshipIds.has(r.id)).map(r => r.id);
+
+    const elementIds = new Set(elements);
+    const viewIds = new Set(views);
+    // A reference to a deleted view can be in any view; diagram objects and connections only in those the index lists.
+    const candidates = viewIds.size > 0 ? undefined : new Set(this.viewsShowing([...elementIds, ...relationshipIds]));
+    const viewObjects: DeleteImpact['viewObjects'] = [];
+    for (const view of this.model.diagrams.elements || []) {
+      if (viewIds.has(view.id) || (candidates && !candidates.has(view))) continue;
+      const copy = deepCopy(view);
+      const ids = new Set(
+        removeViewConnections(
+          copy,
+          connection => connection.archimateRelationship !== undefined && relationshipIds.has(connection.archimateRelationship)
+        )
+      );
+      const removedChildren = removeViewChildren(
+        copy,
+        child =>
+          (child.type === 'DiagramObject' && child.archimateElement !== undefined && elementIds.has(child.archimateElement)) ||
+          (child.type === 'DiagramModelReference' && child.model !== undefined && viewIds.has(child.model))
+      );
+      for (const id of removedChildren) ids.add(id);
+      if (ids.size > 0) viewObjects.push({ viewId: view.id, ids: [...ids] });
+    }
+    return { folders, elements, relationships, views, viewObjects };
   }
 
   /**

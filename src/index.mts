@@ -8,6 +8,7 @@ export * from "./constants/model-json-schema.mjs";
 export * from "./interfaces/ArchimateParseError.mjs";
 export * from "./interfaces/Bounds.mjs";
 export * from "./interfaces/Child.mjs";
+export * from "./interfaces/DeleteImpact.mjs";
 export * from "./interfaces/DiagramStyle.mjs";
 export * from "./interfaces/DrawioOptions.mjs";
 export * from "./interfaces/Element.mjs";

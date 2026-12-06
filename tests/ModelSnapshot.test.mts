@@ -155,6 +155,20 @@ describe('model snapshots of models built in code', () => {
 
     expect(element).toEqual({ id: 'id-a', type: 'BusinessActor', name: 'A' });
   });
+
+  it('should read an element, relationship or view without properties as it was made, through every format', () => {
+    const model = new Archimate();
+    model.upsertElement({ id: 'id-a', name: 'A', type: 'BusinessActor' });
+    model.upsertElement({ id: 'id-b', name: 'B', type: 'BusinessRole', properties: [{ key: 'owner', value: 'x' }] });
+    model.upsertRelationship({ id: 'id-r', type: 'AssignmentRelationship', source: 'id-a', target: 'id-b' });
+    const viewId = model.createView('View').id;
+    const concepts = (m: Archimate) => [m.getElement('id-a'), m.getElement('id-b'), m.getRelationship('id-r'), m.getView(viewId)];
+
+    for (const copy of [Archimate.fromXml(model.toXml()), Archimate.fromSnapshot(model.snapshot()), Archimate.fromJson(model.toJson())]) {
+      expect(concepts(copy)).toEqual(concepts(model));
+    }
+    expect(model.getView(viewId)).not.toHaveProperty('properties');
+  });
 });
 
 describe('restore', () => {

@@ -24,6 +24,7 @@ This project adheres to [Keep a CHANGELOG](http://keepachangelog.com/)
 ### Fixed
 
 - A view without children has no `child` list in `getElement(viewId)` after `createView`, after a lookup that finds nothing, or after its last child is removed, as when it is loaded, instead of an empty list. A group or diagram object whose last child is moved out loses its list too. A view and its copy loaded back now compare equal ([#587](https://github.com/localgod/tsarchi/issues/587)).
+- An element, relationship or view without properties has no `properties` after loading from a file, a snapshot or JSON, as when it was made in code, instead of an empty list; diagram objects, connections, folders and the model already did this. A view and its copy loaded back now compare equal. `properties` was already optional in the types ([#584](https://github.com/localgod/tsarchi/issues/584)).
 
 ## [5.0.0] - 2026-11-28
 

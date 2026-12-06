@@ -454,8 +454,8 @@ export class ViewManager {
       type,
       documentation: element.documentation,
       children: (element.child ?? []).map(toViewChild),
-      properties: element.properties && element.properties.map(property => ({ ...property })),
     };
+    if (element.properties !== undefined) view.properties = element.properties.map(property => ({ ...property }));
     if (element.viewpoint !== undefined) view.viewpoint = element.viewpoint;
     if (element.background !== undefined) view.background = element.background;
     if (element.connectionRouterType !== undefined) view.connectionRouterType = element.connectionRouterType;

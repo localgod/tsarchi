@@ -242,6 +242,92 @@ describe('ViewManager', () => {
     });
   });
 
+  describe('id and index options when adding', () => {
+    const bounds = { x: 10, y: 10, width: 120, height: 55 };
+
+    it('should use the given ids, so an undone add can be redone with the same id', () => {
+      const view = archimate.createView('Test View');
+      const group = archimate.addGroup(view.id, 'G', { x: 0, y: 0, width: 400, height: 300 }, { id: 'id-group' })!;
+      const a = archimate.addDiagramObject(view.id, 'app-1', bounds, { id: 'id-a', parentId: group.id })!;
+      const b = archimate.addDiagramObject(view.id, 'app-2', bounds, { id: 'id-b', parentId: group.id })!;
+      const connection = archimate.addConnection(view.id, a.id, b.id, 'rel-1', { id: 'id-connection' })!;
+      expect([group.id, a.id, b.id, connection.id]).toEqual(['id-group', 'id-a', 'id-b', 'id-connection']);
+
+      // Undo the connection and redo it with the same id
+      expect(archimate.removeConnection(view.id, 'id-connection')).toEqual(['id-connection']);
+      expect(archimate.hasId('id-connection')).toBe(false);
+      archimate.addConnection(view.id, a.id, b.id, 'rel-1', { id: 'id-connection' });
+      expect(archimate.hasId('id-connection')).toBe(true);
+
+      const reloaded = Archimate.fromXml(archimate.toXml());
+      expect(reloaded.getView(view.id)).toEqual(archimate.getView(view.id));
+      expect(reloaded.getView(view.id)!.children[0].children[0].sourceConnections[0].id).toBe('id-connection');
+    });
+
+    it('should throw for an id that is empty or already used anywhere in the model, and add nothing', () => {
+      const view = archimate.createView('Test View');
+      const object = archimate.addDiagramObject(view.id, 'app-1', bounds, { id: 'id-a' })!;
+      const other = archimate.addDiagramObject(view.id, 'app-2', bounds)!;
+      const before = archimate.toXml();
+
+      for (const id of ['id-a', 'app-1', view.id, '']) {
+        const message = `Id "${id}" is empty or already used in the model.`;
+        expect(() => archimate.addDiagramObject(view.id, 'app-2', bounds, { id })).toThrowError(message);
+        expect(() => archimate.addGroup(view.id, 'G', bounds, { id })).toThrowError(message);
+        expect(() => archimate.addConnection(view.id, object.id, other.id, 'rel-1', { id })).toThrowError(message);
+      }
+      expect(archimate.toXml()).toBe(before);
+    });
+
+    it('should insert at the given index among the parent’s children', () => {
+      const view = archimate.createView('Test View');
+      const a = archimate.addDiagramObject(view.id, 'app-1', bounds)!;
+      const b = archimate.addDiagramObject(view.id, 'app-2', bounds)!;
+      // A group added behind the shapes it surrounds, in one call
+      const group = archimate.addGroup(view.id, 'Behind', { x: 0, y: 0, width: 400, height: 300 }, { index: 0 })!;
+      const middle = archimate.addDiagramObject(view.id, 'bp-1', bounds, { index: 2 })!;
+      const last = archimate.addGroup(view.id, 'Last', bounds, { index: 4 })!;
+      expect(archimate.getView(view.id)!.children.map(child => child.id)).toEqual([group.id, a.id, middle.id, b.id, last.id]);
+
+      const first = archimate.addDiagramObject(view.id, 'app-1', bounds, { parentId: group.id, index: 0 })!;
+      const before = archimate.addDiagramObject(view.id, 'app-2', bounds, { parentId: group.id, index: 0 })!;
+      expect(archimate.getView(view.id)!.children[0].children.map(child => child.id)).toEqual([before.id, first.id]);
+    });
+
+    it('should throw a RangeError for an index outside 0 to the number of children, and add nothing', () => {
+      const view = archimate.createView('Test View');
+      const group = archimate.addGroup(view.id, 'G', bounds)!;
+      const before = archimate.toXml();
+
+      for (const index of [-1, 2, 0.5, Number.NaN]) {
+        expect(() => archimate.addDiagramObject(view.id, 'app-1', bounds, { index })).toThrowError(RangeError);
+        expect(() => archimate.addGroup(view.id, 'G', bounds, { index })).toThrowError(
+          `index must be an integer from 0 to 1, got ${index}`
+        );
+      }
+      // The group has no children, so only 0 is allowed
+      expect(() => archimate.addDiagramObject(view.id, 'app-1', bounds, { parentId: group.id, index: 1 })).toThrowError(
+        'index must be an integer from 0 to 0, got 1'
+      );
+      expect(archimate.toXml()).toBe(before);
+      expect(archimate.getView(view.id)!.children[0].children).toEqual([]);
+    });
+
+    it('should leave no child list behind when an add into an empty container throws', () => {
+      const view = archimate.createView('Test View');
+      const group = archimate.addGroup(view.id, 'G', bounds)!;
+      const before = archimate.snapshot();
+
+      expect(() => archimate.addDiagramObject(view.id, 'id-missing', bounds, { parentId: group.id })).toThrowError(
+        'Element with ID id-missing not found in model'
+      );
+      expect(() => archimate.addGroup(view.id, 'G', bounds, { parentId: group.id, fillColor: 'red' })).toThrowError();
+      expect(archimate.snapshot()).toStrictEqual(before);
+      // No empty child list is left on the group, which getElement shows
+      expect(archimate.getElement(view.id)!.child![0]).not.toHaveProperty('child');
+    });
+  });
+
   describe('updateDiagramObjectStyle', () => {
     it('should update diagram object visual properties', () => {
       const view = archimate.createView('Test View');

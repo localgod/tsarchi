@@ -945,14 +945,17 @@ export class Archimate {
   /**
    * Adds a diagram object for a model element to a view, or into `options.parentId`: a group or an ArchiMate diagram
    * object in the view, at any depth, with `bounds` relative to it, and any appearance setting of `DiagramObjectStyle`.
+   * It goes at `options.index` among the parent's children, which is also their z-order (default: the end, on top), and
+   * gets `options.id`, or a generated id; an editor can redo an undone add with the same id.
    * Returns null when the view is not found; throws when the element or the parent is not found, the parent cannot hold
-   * it, or a setting is invalid.
+   * it, the id is empty or already used in the model, or a setting is invalid, and a RangeError when `options.index` is
+   * not an integer from 0 to the number of the parent's children. Nothing is changed when it throws.
    */
   public addDiagramObject(
     viewId: string,
     elementId: string,
     bounds: Bounds,
-    options?: DiagramObjectStyle & { parentId?: string }
+    options?: DiagramObjectStyle & { parentId?: string; id?: string; index?: number }
   ): ViewDiagramObject | null {
     return this.viewManager.addDiagramObject(viewId, elementId, bounds, options);
   }
@@ -960,14 +963,17 @@ export class Archimate {
   /**
    * Creates a group in a view, or inside `options.parentId`: a group or an ArchiMate diagram object in the view, at any
    * depth, with `bounds` relative to it, as Archi allows, and any appearance setting of `DiagramObjectStyle` that a group
-   * has. Returns null when the view is not found; throws when the parent is not found or cannot hold a group, or a
-   * setting is invalid.
+   * has. It goes at `options.index` among the parent's children, which is also their z-order (default: the end, on top;
+   * 0 puts a group behind the shapes it surrounds), and gets `options.id`, or a generated id. Returns null when the view
+   * is not found; throws when the parent is not found or cannot hold a group, the id is empty or already used in the
+   * model, or a setting is invalid, and a RangeError when `options.index` is not an integer from 0 to the number of the
+   * parent's children. Nothing is changed when it throws.
    */
   public addGroup(
     viewId: string,
     name: string,
     bounds: Bounds,
-    options?: DiagramObjectStyle & { parentId?: string; documentation?: string }
+    options?: DiagramObjectStyle & { parentId?: string; id?: string; index?: number; documentation?: string }
   ): ViewGroup | null {
     return this.viewManager.addGroup(viewId, name, bounds, options);
   }
@@ -977,15 +983,15 @@ export class Archimate {
    * `relationshipId` it shows that relationship, which only an ArchiMate view can do: it throws on a sketch or canvas view.
    * Without one it is a plain connection, as Archi draws between notes, groups and other objects: written without
    * xsi:type on an ArchiMate or sketch view (`type` `Connection` with `implicitType`), and as a `CanvasModelConnection`
-   * on a canvas. Returns null when the view is not found; throws when either object or the relationship is not found,
-   * or a setting is invalid.
+   * on a canvas. Its id is `options.id`, or a generated one. Returns null when the view is not found; throws when either
+   * object or the relationship is not found, the id is empty or already used in the model, or a setting is invalid.
    */
   public addConnection(
     viewId: string,
     sourceObjectId: string,
     targetObjectId: string,
     relationshipId?: string,
-    options?: ConnectionStyle
+    options?: ConnectionStyle & { id?: string }
   ): ViewConnection | null {
     return this.viewManager.addConnection(viewId, sourceObjectId, targetObjectId, relationshipId, options);
   }

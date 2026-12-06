@@ -574,7 +574,8 @@ function readElement(value: unknown, path: string): Element {
   if (target !== undefined) element.target = target;
   const documentation = readOptionalString(source.documentation, `${path}.documentation`);
   if (documentation !== undefined) element.documentation = documentation;
-  element.properties = readPropertyList(source.properties, `${path}.properties`);
+  const properties = readPropertyList(source.properties, `${path}.properties`);
+  if (properties.length > 0) element.properties = properties;
   if (source.children !== undefined) element.child = readChildren(source.children, `${path}.children`);
   if (source.profiles !== undefined) element.profiles = readIds(source.profiles, `${path}.profiles`);
   readAttributes(element, source, viewAttributes, path);

@@ -223,7 +223,7 @@ export class Parser {
       source: schemaElement['@_source'],
       target: schemaElement['@_target'],
       documentation: text(schemaElement.documentation),
-      properties: schemaToProperties(schemaElement.property),
+      properties: schemaToOptionalProperties(schemaElement.property),
       child: schemaElement.child ? this.loadChildren(schemaElement.child) : undefined,
     };
 

@@ -18,7 +18,9 @@ import { toArray } from './Arrays.mjs';
 import { propertiesToSchema, schemaToOptionalProperties } from './PropertyMapper.mjs';
 
 /**
- * Archi omits xsi:type on plain connections in sketch and canvas models; Archi itself assumes this type.
+ * The type given to a connection whose xsi:type is left out. Archi leaves it out on a plain connection that shows no
+ * relationship, in any view but a canvas: that is a DiagramModelConnection, the declared type of `sourceConnections`
+ * in archimate.ecore. It is read as this type with `implicitType`, and written without xsi:type again.
  */
 const DEFAULT_CONNECTION_TYPE = 'Connection';
 

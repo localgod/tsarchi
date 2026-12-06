@@ -3,7 +3,11 @@ import type { ViewBendpoint } from './View.mjs';
 
 export interface SourceConnection {
   type: string;
-  /** True when the source file omitted xsi:type; the attribute is then left out again on save. */
+  /**
+   * True for a plain connection that shows no relationship (Archi's DiagramModelConnection), which Archi writes without
+   * xsi:type; its `type` is then `Connection`. The attribute is left out again on save. `addConnection` sets it for a
+   * connection without a relationship on an ArchiMate or sketch view.
+   */
   implicitType?: boolean;
   id: string;
   name?: string;

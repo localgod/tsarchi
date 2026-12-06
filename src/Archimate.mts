@@ -38,6 +38,7 @@ import {
   archimateNamespace,
   canvasNamespace,
   allowedRelationshipTypes,
+  archimateRelationshipTypes,
 } from './constants/archimate-mappings.mjs';
 import { relationshipMatrixKeys } from './internal/relationships-matrix.mjs';
 import {
@@ -495,6 +496,30 @@ export class Archimate {
       for (const id of removedIds) viewObjectIds.add(id);
     }
     return { relationships, viewObjectIds };
+  }
+
+  /**
+   * The relationship types a new relationship from `sourceId` to `targetId` may have: those `upsertRelationship`
+   * accepts, in `archimateRelationshipTypes` order. Unlike `allowedRelationshipTypes`, which reads the relationships
+   * matrix for two types, this checks the concepts themselves: on a Junction, the relationships already on it must keep
+   * their type and stay allowed between the concepts it links, and a relationship may not connect to itself or to one
+   * of its own endpoints. Elements and relationships are valid ends. Returns an empty list when either id is not an
+   * element or relationship in the model.
+   */
+  public allowedRelationshipTypesBetween(sourceId: string, targetId: string): ArchimateRelationshipType[] {
+    const source = this.findRelationshipEndpoint(sourceId);
+    const target = this.findRelationshipEndpoint(targetId);
+    if (!source || !target) return [];
+    return archimateRelationshipTypes.filter(
+      type =>
+        this.relationshipTypeIssue(
+          { type },
+          source,
+          target,
+          id => this.index.element(id)?.element,
+          id => this.index.relationshipsOf(id)
+        ) === null
+    );
   }
 
   /**
@@ -1574,11 +1599,15 @@ export class Archimate {
    * Returns the element or relationship a new relationship starts or ends on; throws when there is none.
    */
   private relationshipEndpoint(elementId: string, endpoint: 'source' | 'target'): Element {
-    const element = this.index.element(elementId)?.element;
-    if (!element || elementTypeToFolderKey.get(element.type) === 'diagrams') {
-      throw new Error(`Relationship ${endpoint} element "${elementId}" not found in model.`);
-    }
+    const element = this.findRelationshipEndpoint(elementId);
+    if (!element) throw new Error(`Relationship ${endpoint} element "${elementId}" not found in model.`);
     return element;
+  }
+
+  /** The element or relationship with this id, which a relationship can start or end on; views are not. */
+  private findRelationshipEndpoint(elementId: string): Element | undefined {
+    const element = this.index.element(elementId)?.element;
+    return element && elementTypeToFolderKey.get(element.type) !== 'diagrams' ? element : undefined;
   }
 
   private validateElementFields(element: Element, path: string, issues: PendingIssue[]): void {

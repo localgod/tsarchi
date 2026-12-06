@@ -56,7 +56,8 @@ export class ViewManager {
     }
   ): View {
     assertOptionalCode('viewpoint', options?.viewpoint, Viewpoint);
-    const element: Element = { id: this.generateUniqueId(), name, type: 'ArchimateDiagramModel', child: [] };
+    // No child list until something is added, as a view without children loads
+    const element: Element = { id: this.generateUniqueId(), name, type: 'ArchimateDiagramModel' };
     if (options?.viewpoint !== undefined) element.viewpoint = options.viewpoint;
     if (options?.background !== undefined) element.background = options.background;
     if (options?.documentation !== undefined) element.documentation = options.documentation;
@@ -299,7 +300,10 @@ export class ViewManager {
       throw new RangeError(`index must be an integer from 0 to ${otherChildren}, got ${index}`);
     }
 
-    from.owner.child = (from.owner.child ?? []).filter((_, i) => i !== from.index);
+    const rest = (from.owner.child ?? []).filter((_, i) => i !== from.index);
+    // A container left without children has no child list, as when it is loaded
+    if (rest.length > 0) from.owner.child = rest;
+    else delete from.owner.child;
     const siblings = newOwner.child ?? [];
     siblings.splice(index, 0, moved);
     newOwner.child = siblings;
@@ -358,12 +362,10 @@ export class ViewManager {
   }
 
   /**
-   * The view's top-level children, stored as an array so they can be added to.
+   * The view's top-level children, to read. A view without children has no child list, as when it is loaded.
    */
   private childrenOf(viewElement: Element): Child[] {
-    const children = viewElement.child ?? [];
-    viewElement.child = children;
-    return children;
+    return viewElement.child ?? [];
   }
 
   /**
@@ -372,9 +374,8 @@ export class ViewManager {
    * accept any diagram object). Throws when there is no such parent in the view.
    */
   private childListFor(viewElement: Element, parentId: string | undefined): Child[] {
-    const children = this.childrenOf(viewElement);
-    if (parentId === undefined) return children;
-    const parent = this.findChild(children, parentId);
+    if (parentId === undefined) return (viewElement.child ??= []);
+    const parent = this.findChild(this.childrenOf(viewElement), parentId);
     if (!parent || !archimateContainerTypes.has(parent.type)) {
       throw new Error(`Group or diagram object with ID ${parentId} not found in view`);
     }

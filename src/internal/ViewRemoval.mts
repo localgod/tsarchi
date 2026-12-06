@@ -31,7 +31,9 @@ export function removeViewChildren(viewElement: Element, shouldRemove: (child: C
   const keptChildren = removeMatchingChildren(viewElement.child ?? [], shouldRemove, removedIds);
   if (removedIds.size === 0) return removedIds;
 
-  viewElement.child = keptChildren;
+  // A view left without children has no child list, as when it is loaded
+  if (keptChildren.length > 0) viewElement.child = keptChildren;
+  else delete viewElement.child;
   // Connections from other objects to a removed child go with it, as do connections attached to those.
   while (removeConnectionsFromChildren(keptChildren, () => false, removedIds));
   removeTargetConnectionReferences(keptChildren, removedIds);

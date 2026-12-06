@@ -542,3 +542,77 @@ describe('views loaded from a file', () => {
     expect(archimate.toXml().length).toBeGreaterThan(before.length);
   });
 });
+
+describe('a view or container without children', () => {
+  const bounds = { x: 0, y: 0, width: 120, height: 55 };
+
+  function model() {
+    const archimate = new Archimate();
+    archimate.upsertElement({ id: 'actor', name: 'Actor', type: 'BusinessActor' });
+    return archimate;
+  }
+
+  /** The child list of every view, as getElement() returns it, compared with a model loaded back from each format. */
+  function expectSameAfterReload(archimate: Archimate) {
+    const views = (m: Archimate) => archimate.listViews().map(view => m.getElement(view.id)!.child);
+    for (const copy of [
+      Archimate.fromXml(archimate.toXml()),
+      Archimate.fromSnapshot(archimate.snapshot()),
+      Archimate.fromJson(archimate.toJson()),
+    ]) {
+      expect(views(copy)).toEqual(views(archimate));
+    }
+  }
+
+  it('has no child list when made, as when loaded', () => {
+    const archimate = model();
+    const viewId = archimate.createView('Empty').id;
+
+    expect(archimate.getElement(viewId)).not.toHaveProperty('child');
+    expectSameAfterReload(archimate);
+  });
+
+  it('gets no child list from a lookup that finds nothing', () => {
+    const archimate = model();
+    const viewId = archimate.createView('Empty').id;
+
+    expect(archimate.updateDiagramObjectStyle(viewId, 'missing', { fillColor: '#ffffff' })).toBe(false);
+    expect(archimate.updateConnectionStyle(viewId, 'missing', { lineColor: '#ffffff' })).toBe(false);
+    expect(() => archimate.addConnection(viewId, 'missing', 'missing')).toThrow();
+    expect(() => archimate.addDiagramObject(viewId, 'actor', bounds, { parentId: 'missing' })).toThrow();
+
+    expect(archimate.getElement(viewId)).not.toHaveProperty('child');
+    expectSameAfterReload(archimate);
+  });
+
+  it('loses its child list when its last child is removed or moved out', () => {
+    const archimate = model();
+    const viewId = archimate.createView('View').id;
+    const otherId = archimate.createView('Other').id;
+    const group = archimate.addGroup(viewId, 'Group', { ...bounds, width: 400, height: 200 })!;
+    const nested = archimate.addDiagramObject(viewId, 'actor', bounds, { parentId: group.id })!;
+    const removed = archimate.addDiagramObject(otherId, 'actor', bounds)!;
+
+    archimate.moveDiagramObject(viewId, nested.id, null, bounds);
+    expect(archimate.getElement(viewId)!.child!.find(c => c.id === group.id)).not.toHaveProperty('child');
+    archimate.removeDiagramObject(otherId, removed.id);
+    expect(archimate.getElement(otherId)).not.toHaveProperty('child');
+    expectSameAfterReload(archimate);
+
+    archimate.removeFromView(viewId, [group.id, nested.id]);
+    expect(archimate.getElement(viewId)).not.toHaveProperty('child');
+    expectSameAfterReload(archimate);
+  });
+
+  it('can be added to after loading without a child list', () => {
+    const archimate = model();
+    const viewId = archimate.createView('Empty').id;
+    const loaded = Archimate.fromXml(archimate.toXml());
+
+    const group = loaded.addGroup(viewId, 'Group', { ...bounds, width: 400, height: 200 })!;
+    loaded.addDiagramObject(viewId, 'actor', bounds, { parentId: group.id });
+
+    expect(loaded.getView(viewId)!.children.map(c => [c.type, c.children.map(n => n.type)])).toEqual([['Group', ['DiagramObject']]]);
+    expectSameAfterReload(loaded);
+  });
+});

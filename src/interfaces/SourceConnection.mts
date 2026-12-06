@@ -32,6 +32,8 @@ export interface SourceConnection {
    * `PositionConstants`: 1 north, 2 centre (Archi's default), 4 south, 8 west, 16 east, or a combination.
    */
   textRelativePosition?: number;
+  /** Label expression that replaces the name drawn on the connection (feature `labelExpression`). */
+  labelExpression?: string;
   /**
    * All `<feature>` entries in file order, including the features above. On save, those typed properties
    * take precedence over the entries of the same name here.

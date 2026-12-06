@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<archimate:model xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:archimate="http://www.archimatetool.com/archimate" name="label expressions" id="id-label-model" version="5.0.0">
+  <folder name="Strategy" id="id-label-strategy" type="strategy"/>
+  <folder name="Business" id="id-label-business" type="business">
+    <element xsi:type="archimate:BusinessActor" name="Customer" id="id-label-customer">
+      <property key="Owner" value="Sales"/>
+    </element>
+    <element xsi:type="archimate:BusinessRole" name="Insurant" id="id-label-insurant"/>
+  </folder>
+  <folder name="Application" id="id-label-application" type="application"/>
+  <folder name="Technology &amp; Physical" id="id-label-technology" type="technology"/>
+  <folder name="Motivation" id="id-label-motivation" type="motivation"/>
+  <folder name="Implementation &amp; Migration" id="id-label-implementation" type="implementation_migration"/>
+  <folder name="Other" id="id-label-other" type="other"/>
+  <folder name="Relations" id="id-label-relations" type="relations">
+    <element xsi:type="archimate:AssignmentRelationship" name="plays" id="id-label-assignment" source="id-label-customer" target="id-label-insurant"/>
+  </folder>
+  <folder name="Views" id="id-label-views" type="diagrams">
+    <element xsi:type="archimate:ArchimateDiagramModel" name="Labels" id="id-label-view">
+      <child xsi:type="archimate:Group" id="id-label-group" name="Customers">
+        <bounds x="12" y="12" width="400" height="160"/>
+        <feature name="labelExpression" value="${name} (${type})"/>
+        <child xsi:type="archimate:DiagramObject" id="id-label-dmo-customer" archimateElement="id-label-customer">
+          <bounds x="24" y="36" width="120" height="55"/>
+          <feature name="lineAlpha" value="128"/>
+          <feature name="labelExpression" value="${name}&#xA;${property:Owner}"/>
+          <sourceConnection xsi:type="archimate:Connection" id="id-label-connection" source="id-label-dmo-customer" target="id-label-dmo-insurant" archimateRelationship="id-label-assignment">
+            <feature name="labelExpression" value="${name}"/>
+          </sourceConnection>
+        </child>
+        <child xsi:type="archimate:DiagramObject" id="id-label-dmo-insurant" targetConnections="id-label-connection" archimateElement="id-label-insurant">
+          <bounds x="228" y="36" width="120" height="55"/>
+        </child>
+      </child>
+      <child xsi:type="archimate:Note" id="id-label-note" textAlignment="1">
+        <bounds x="12" y="192" width="185" height="80"/>
+        <content>Labels follow the elements.</content>
+        <feature name="labelExpression" value="${content}"/>
+      </child>
+    </element>
+  </folder>
+</archimate:model>

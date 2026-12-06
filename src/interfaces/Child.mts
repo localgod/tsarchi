@@ -48,6 +48,8 @@ export interface Child {
   deriveElementLineColor?: boolean;
   /** Border line style (feature `lineStyle`). */
   lineStyle?: number;
+  /** Label expression that replaces the name drawn on the shape, such as `${name} (${type})` (feature `labelExpression`). */
+  labelExpression?: string;
   /**
    * All `<feature>` entries in file order, including the style features above. On save, those typed properties
    * take precedence over the entries of the same name here.

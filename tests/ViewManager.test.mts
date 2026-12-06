@@ -252,7 +252,7 @@ describe('ViewManager', () => {
       const success = archimate.updateDiagramObjectStyle(view.id, obj!.id, {
         fillColor: '#ffff00',
         bounds: newBounds,
-        textAlignment: 2,
+        textAlignment: 1,
       });
 
       expect(success).toBe(true);
@@ -262,7 +262,7 @@ describe('ViewManager', () => {
       const updatedObj = updatedView?.children?.[0] as any;
       expect(updatedObj.fillColor).toBe('#ffff00');
       expect(updatedObj.bounds).toEqual(newBounds);
-      expect(updatedObj.textAlignment).toBe(2);
+      expect(updatedObj.textAlignment).toBe(1);
     });
 
     it('should switch a diagram object to the alternate figure and back', () => {

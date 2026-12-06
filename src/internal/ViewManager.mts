@@ -9,7 +9,9 @@ import { removeFromNestedFolders } from './NestedFolders.mjs';
 import { deepCopy } from './Copy.mjs';
 import { ModelIndex, viewChildIds } from './ModelIndex.mjs';
 import { assertOptionalCode } from './Codes.mjs';
-import { ConnectionTextPosition, DiagramObjectFigure, TextAlignment, Viewpoint } from '../constants/archi-codes.mjs';
+import { Viewpoint } from '../constants/archi-codes.mjs';
+import type { ConnectionStyle, DiagramObjectStyle } from '../interfaces/DiagramStyle.mjs';
+import { applyConnectionStyle, applyDiagramObjectStyle } from './DiagramStyle.mjs';
 import { toViewChild, toViewConnection } from './ViewChildMapper.mjs';
 import { allSourceConnections, removeViewChildren, removeViewConnections } from './ViewRemoval.mjs';
 import { copyView } from './ViewCopy.mjs';
@@ -99,17 +101,8 @@ export class ViewManager {
     viewId: string,
     elementId: string,
     bounds: Bounds,
-    options?: {
-      parentId?: string;
-      fillColor?: string;
-      lineColor?: string;
-      fontColor?: string;
-      textAlignment?: number;
-      figure?: number;
-    }
+    options?: DiagramObjectStyle & { parentId?: string }
   ): ViewDiagramObject | null {
-    assertOptionalCode('textAlignment', options?.textAlignment, TextAlignment);
-    assertOptionalCode('figure', options?.figure, DiagramObjectFigure);
     const viewElement = this.findView(viewId);
     if (!viewElement) return null;
 
@@ -131,21 +124,21 @@ export class ViewManager {
     viewId: string,
     name: string,
     bounds: Bounds,
-    options?: {
-      parentId?: string;
-      fillColor?: string;
-      lineColor?: string;
-      textAlignment?: number;
-      documentation?: string;
-    }
+    options?: DiagramObjectStyle & { parentId?: string; documentation?: string }
   ): ViewGroup | null {
-    assertOptionalCode('textAlignment', options?.textAlignment, TextAlignment);
     const viewElement = this.findView(viewId);
     if (!viewElement) return null;
 
-    const { parentId, ...style } = options ?? {};
+    const { parentId, documentation, ...style } = options ?? {};
     const siblings = this.childListFor(viewElement, parentId);
-    const group: Child = { id: this.generateUniqueId(), type: 'Group', name, bounds: { ...bounds }, ...style };
+    const group: Child = {
+      id: this.generateUniqueId(),
+      type: 'Group',
+      name,
+      bounds: { ...bounds },
+      ...(documentation !== undefined && { documentation }),
+    };
+    applyDiagramObjectStyle(group, style);
     siblings.push(group);
     this.index.addId(group.id);
     return toViewChild(group) as ViewGroup;
@@ -159,14 +152,8 @@ export class ViewManager {
     sourceObjectId: string,
     targetObjectId: string,
     relationshipId?: string,
-    options?: {
-      lineColor?: string;
-      lineWidth?: number;
-      fontColor?: string;
-      textPosition?: number;
-    }
+    options?: ConnectionStyle
   ): ViewConnection | null {
-    assertOptionalCode('textPosition', options?.textPosition, ConnectionTextPosition);
     const viewElement = this.findView(viewId);
     if (!viewElement) return null;
 
@@ -192,8 +179,8 @@ export class ViewManager {
       source: sourceObjectId,
       target: targetObjectId,
       ...(relationshipId !== undefined && { archimateRelationship: relationshipId }),
-      ...options,
     };
+    applyConnectionStyle(connection, options ?? {});
 
     sourceObject.sourceConnection = [...(sourceObject.sourceConnection ?? []), connection];
     targetObject.targetConnections = [...(targetObject.targetConnections ?? []), connection.id];
@@ -204,36 +191,32 @@ export class ViewManager {
   }
 
   /**
-   * Updates visual properties of a diagram object
+   * Changes the appearance and bounds of a diagram child of any kind. Every setting is checked before any is applied.
    */
-  updateDiagramObjectStyle(
-    viewId: string,
-    objectId: string,
-    style: {
-      fillColor?: string;
-      lineColor?: string;
-      fontColor?: string;
-      bounds?: Bounds;
-      textAlignment?: number;
-      figure?: number;
-    }
-  ): boolean {
-    assertOptionalCode('textAlignment', style.textAlignment, TextAlignment);
-    assertOptionalCode('figure', style.figure, DiagramObjectFigure);
+  updateDiagramObjectStyle(viewId: string, objectId: string, style: DiagramObjectStyle & { bounds?: Bounds }): boolean {
     const viewElement = this.findView(viewId);
     if (!viewElement) return false;
 
     const diagramObject = this.findChild(this.childrenOf(viewElement), objectId);
     if (!diagramObject) return false;
-    if (style.figure !== undefined && diagramObject.type !== 'DiagramObject') {
-      throw new Error(`Diagram object ${objectId} is a ${diagramObject.type}; only an ArchiMate diagram object has an alternate figure`);
-    }
 
-    const { figure, ...rest } = style;
-    Object.assign(diagramObject, rest, style.bounds && { bounds: { ...style.bounds } });
-    // Archi leaves the default figure out of the file
-    if (figure === DiagramObjectFigure.Default) delete diagramObject.figure;
-    else if (figure !== undefined) diagramObject.figure = figure;
+    const { bounds, ...rest } = style;
+    applyDiagramObjectStyle(diagramObject, rest);
+    if (bounds) diagramObject.bounds = { ...bounds };
+    return true;
+  }
+
+  /**
+   * Changes the appearance of a view connection at any depth. Every setting is checked before any is applied.
+   */
+  updateConnectionStyle(viewId: string, connectionId: string, style: ConnectionStyle): boolean {
+    const viewElement = this.findView(viewId);
+    if (!viewElement) return false;
+
+    const connection = this.findConnection(this.childrenOf(viewElement), connectionId);
+    if (!connection) return false;
+
+    applyConnectionStyle(connection, style);
     return true;
   }
 
@@ -430,16 +413,21 @@ export class ViewManager {
   }
 
   /**
-   * Whether a connection starts on a child at any depth, or on a connection starting there.
+   * The connection with this id that starts on a child at any depth, or on a connection starting there.
    */
-  private hasConnection(children: Child[] | undefined, connectionId: string): boolean {
-    return (children ?? []).some(
-      child =>
-        allSourceConnections(child).some(connection => connection.id === connectionId) || this.hasConnection(child.child, connectionId)
-    );
+  private findConnection(children: Child[] | undefined, connectionId: string): SourceConnection | null {
+    for (const child of children ?? []) {
+      const connection = allSourceConnections(child).find(c => c.id === connectionId) ?? this.findConnection(child.child, connectionId);
+      if (connection) return connection;
+    }
+    return null;
   }
 
-  private newDiagramObject(elementId: string, bounds: Bounds, options: Partial<Child> | undefined): Child {
+  private hasConnection(children: Child[] | undefined, connectionId: string): boolean {
+    return this.findConnection(children, connectionId) !== null;
+  }
+
+  private newDiagramObject(elementId: string, bounds: Bounds, style: DiagramObjectStyle): Child {
     // Verify the element exists in the model
     if (!this.findElementById(elementId)) {
       throw new Error(`Element with ID ${elementId} not found in model`);
@@ -449,10 +437,8 @@ export class ViewManager {
       type: 'DiagramObject',
       archimateElement: elementId,
       bounds: { ...bounds },
-      ...options,
     };
-    // Archi leaves the default figure out of the file
-    if (diagramObject.figure === DiagramObjectFigure.Default) delete diagramObject.figure;
+    applyDiagramObjectStyle(diagramObject, style);
     return diagramObject;
   }
 

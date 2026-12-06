@@ -10,6 +10,7 @@ import type { Child } from './interfaces/Child.mjs';
 import type { View, ViewConnection, ViewDiagramObject, ViewGroup } from './interfaces/View.mjs';
 import type { SourceConnection } from './interfaces/SourceConnection.mjs';
 import type { Bounds } from './interfaces/Bounds.mjs';
+import type { ConnectionStyle, DiagramObjectStyle } from './interfaces/DiagramStyle.mjs';
 import type { DrawioOptions } from './interfaces/DrawioOptions.mjs';
 import { ArchimateValidationError } from './interfaces/ValidationIssue.mjs';
 import type { ValidationIssue, ValidationIssueCode } from './interfaces/ValidationIssue.mjs';
@@ -943,81 +944,69 @@ export class Archimate {
 
   /**
    * Adds a diagram object for a model element to a view, or into `options.parentId`: a group or an ArchiMate diagram
-   * object in the view, at any depth, with `bounds` relative to it. Returns null when the view is not found; throws when
-   * the element or the parent is not found, or the parent cannot hold it.
+   * object in the view, at any depth, with `bounds` relative to it, and any appearance setting of `DiagramObjectStyle`.
+   * Returns null when the view is not found; throws when the element or the parent is not found, the parent cannot hold
+   * it, or a setting is invalid.
    */
   public addDiagramObject(
     viewId: string,
     elementId: string,
     bounds: Bounds,
-    options?: {
-      parentId?: string;
-      fillColor?: string;
-      lineColor?: string;
-      fontColor?: string;
-      textAlignment?: number;
-      figure?: number;
-    }
+    options?: DiagramObjectStyle & { parentId?: string }
   ): ViewDiagramObject | null {
     return this.viewManager.addDiagramObject(viewId, elementId, bounds, options);
   }
 
   /**
    * Creates a group in a view, or inside `options.parentId`: a group or an ArchiMate diagram object in the view, at any
-   * depth, with `bounds` relative to it, as Archi allows. Returns null when the view is not found; throws when the
-   * parent is not found or cannot hold a group.
+   * depth, with `bounds` relative to it, as Archi allows, and any appearance setting of `DiagramObjectStyle` that a group
+   * has. Returns null when the view is not found; throws when the parent is not found or cannot hold a group, or a
+   * setting is invalid.
    */
   public addGroup(
     viewId: string,
     name: string,
     bounds: Bounds,
-    options?: {
-      parentId?: string;
-      fillColor?: string;
-      lineColor?: string;
-      textAlignment?: number;
-      documentation?: string;
-    }
+    options?: DiagramObjectStyle & { parentId?: string; documentation?: string }
   ): ViewGroup | null {
     return this.viewManager.addGroup(viewId, name, bounds, options);
   }
 
   /**
-   * Creates a connection between two diagram objects in a view
+   * Creates a connection between two diagram objects in a view, with any appearance setting of `ConnectionStyle`.
+   * Returns null when the view is not found; throws when either object or the relationship is not found, or a setting
+   * is invalid.
    */
   public addConnection(
     viewId: string,
     sourceObjectId: string,
     targetObjectId: string,
     relationshipId?: string,
-    options?: {
-      lineColor?: string;
-      lineWidth?: number;
-      fontColor?: string;
-      textPosition?: number;
-    }
+    options?: ConnectionStyle
   ): ViewConnection | null {
     return this.viewManager.addConnection(viewId, sourceObjectId, targetObjectId, relationshipId, options);
   }
 
   /**
-   * Updates visual properties of a diagram object. `figure` switches an ArchiMate diagram object between its box
-   * (`DiagramObjectFigure.Default`) and Archi's alternate figure (`DiagramObjectFigure.Alternate`); it throws for any
-   * other kind of diagram child, such as a group or note.
+   * Changes the appearance of a diagram child of any kind (diagram object, group, note, view reference, …), and its
+   * `bounds`. A setting left out is not changed and `null` removes it, so Archi's default applies again; a value equal
+   * to Archi's default is not written, as Archi does. Each setting is checked against the kind of child: `figure`, for
+   * example, switches an ArchiMate diagram object between its box and Archi's alternate figure, and throws for a group or
+   * note. Every setting is checked before any is applied. Returns false when the view or the child is not found.
    */
-  public updateDiagramObjectStyle(
-    viewId: string,
-    objectId: string,
-    style: {
-      fillColor?: string;
-      lineColor?: string;
-      fontColor?: string;
-      bounds?: Bounds;
-      textAlignment?: number;
-      figure?: number;
-    }
-  ): boolean {
+  public updateDiagramObjectStyle(viewId: string, objectId: string, style: DiagramObjectStyle & { bounds?: Bounds }): boolean {
     return this.viewManager.updateDiagramObjectStyle(viewId, objectId, style);
+  }
+
+  /**
+   * Changes the appearance of a view connection at any depth, including one that starts on another connection. A
+   * setting left out is not changed and `null` removes it, so Archi's default applies again; a value equal to Archi's
+   * default is not written. `lineStyle` is refused on a connection that shows a relationship, which Archi draws in the
+   * relationship's notation. Every setting is checked before any is applied. Returns false when the view or the
+   * connection is not found.
+   */
+  public updateConnectionStyle(viewId: string, connectionId: string, style: ConnectionStyle): boolean {
+    return this.viewManager.updateConnectionStyle(viewId, connectionId, style);
   }
 
   /**

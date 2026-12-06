@@ -422,6 +422,13 @@ model.upsertRelationship({
 | `ConnectionRouterType`                   | `connectionRouterType` of a view                                                    |
 | `GroupBorderType`, `NoteBorderType`      | `borderType` of groups and notes                                                    |
 | `DiagramObjectFigure`                    | `figure` of ArchiMate diagram objects: the box or Archi's alternate figure          |
+| `LineWidth`                              | `lineWidth` of diagram objects and view connections                                 |
+| `LineStyle`                              | `lineStyle` of diagram objects                                                      |
+| `ConnectionLineStyle`                    | `lineStyle` and arrow heads of connections that show no relationship                |
+| `Gradient`                               | `gradient` of diagram objects                                                       |
+| `IconVisible`                            | `iconVisible` of diagram objects                                                    |
+| `ImagePosition`                          | `imagePosition` of diagram objects, groups, notes, view references and stickies     |
+| `TextRelativePosition`                   | `textRelativePosition` of view connections                                          |
 
 Methods that take one of these throw on a value that is not in the list, instead of finding nothing or writing a value Archi does not know.
 
@@ -430,7 +437,14 @@ Methods that take one of these throw on a value that is not in the list, instead
 TSArchi provides comprehensive view management capabilities for creating and manipulating ArchiMate diagrams:
 
 ```typescript
-import { DiagramObjectFigure, TextAlignment, Viewpoint } from "tsarchi";
+import {
+  DiagramObjectFigure,
+  Gradient,
+  LineWidth,
+  TextAlignment,
+  TextRelativePosition,
+  Viewpoint,
+} from "tsarchi";
 import { loadModel } from "tsarchi/node";
 
 const model = await loadModel("./model.archimate");
@@ -514,6 +528,26 @@ model.updateDiagramObjectStyle("view-id", "object-id", {
 
 // Draw an ArchiMate diagram object as Archi's alternate figure (DiagramObjectFigure.Default for the box)
 model.updateDiagramObjectStyle("view-id", "object-id", { figure: DiagramObjectFigure.Alternate });
+
+// Every appearance setting Archi offers (DiagramObjectStyle): fill and line, font, gradient, icon, image, label
+// expression. null removes a setting, so Archi's default applies again. Each setting is checked against the kind of
+// shape (borderType only on groups and notes, for example), and nothing changes when one is refused.
+model.updateDiagramObjectStyle("view-id", "object-id", {
+  gradient: Gradient.Bottom,
+  lineWidth: LineWidth.Heavy,
+  deriveElementLineColor: false,
+  lineColor: "#c00000",
+  labelExpression: "${name}\n${property:Owner}",
+  fillColor: null,
+});
+
+// The same for a view connection (ConnectionStyle). lineStyle is refused on a connection that shows a
+// relationship, which Archi draws in the relationship's notation.
+model.updateConnectionStyle("view-id", "connection-id", {
+  lineColor: "#c00000",
+  nameVisible: false,
+  textRelativePosition: TextRelativePosition.North,
+});
 
 // Take a diagram object (or a group, note or view reference) off a view, with what is nested in it and every
 // connection to or from any of them. The elements and relationships they show stay in the model.

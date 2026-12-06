@@ -26,7 +26,7 @@
           <feature name="lineAlpha" value="128"/>
         </child>
       </child>
-      <child xsi:type="archimate:SketchModelActor" id="id-sketch-actor" name="Actor" targetConnections="id-sketch-connection" lineColor="#000000" textPosition="2">
+      <child xsi:type="archimate:SketchModelActor" id="id-sketch-actor" name="Actor" targetConnections="id-sketch-connection" lineColor="#000000">
         <bounds x="624" y="109" width="75" height="100"/>
         <documentation>An actor</documentation>
       </child>
@@ -37,7 +37,7 @@
       <property key="owner" value="architecture"/>
     </element>
     <element xsi:type="canvas:CanvasModel" name="Canvas" id="id-canvas" connectionRouterType="2">
-      <child xsi:type="canvas:CanvasModelBlock" id="id-block" textAlignment="1" textPosition="1" borderColor="#000000" lineColor="#111111" locked="true" imagePath="images/block.png" imagePosition="2" hintTitle="Block hint">
+      <child xsi:type="canvas:CanvasModelBlock" id="id-block" textAlignment="1" textPosition="1" borderColor="#000000" lineColor="#111111" locked="true" imagePath="images/block.png" hintTitle="Block hint">
         <bounds x="88" y="43" width="200" height="200"/>
         <sourceConnection xsi:type="canvas:CanvasModelConnection" id="id-canvas-connection" source="id-block" target="id-canvas-sticky" type="1" locked="true"/>
         <child xsi:type="canvas:CanvasModelSticky" id="id-nested-sticky" fillColor="#ffff95" borderColor="#C0C0C0" textPosition="1">

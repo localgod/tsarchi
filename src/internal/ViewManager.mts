@@ -26,6 +26,26 @@ const containerTypes = new Set(['DiagramObject', 'Group', 'SketchModelSticky', '
 /** The containers that can hold an ArchiMate element's diagram object: an ArchiMate diagram object or a group. */
 const archimateContainerTypes = new Set(['DiagramObject', 'Group']);
 
+/** Where a new diagram child goes, and its id. */
+type NewChildOptions = { parentId?: string; id?: string; index?: number };
+
+/**
+ * The position for a new child among `owner`'s children: `index`, or the end when it is undefined. Throws a RangeError
+ * for an index outside 0 to the number of children, as `moveDiagramObject` does.
+ */
+function insertPosition(owner: Element | Child, index: number | undefined): number {
+  const count = (owner.child ?? []).length;
+  if (index === undefined) return count;
+  if (!Number.isInteger(index) || index < 0 || index > count) {
+    throw new RangeError(`index must be an integer from 0 to ${count}, got ${index}`);
+  }
+  return index;
+}
+
+function insertChild(owner: Element | Child, child: Child, position: number): void {
+  (owner.child ??= []).splice(position, 0, child);
+}
+
 /**
  * Creates, reads and edits views. Views are stored in the shape they have in the file (`Child`, with nested `child`,
  * `sourceConnection` and space-separated `targetConnections`), whether they were loaded or built here. The methods
@@ -95,22 +115,24 @@ export class ViewManager {
 
   /**
    * Adds a diagram object for a model element to a view, or into `options.parentId`: a group or an ArchiMate diagram
-   * object in the view, at any depth, with `bounds` relative to it. Returns null when the view is not found; throws when
-   * the element or the parent is not found, or the parent cannot hold it.
+   * object in the view, at any depth, with `bounds` relative to it, at `options.index` among the parent's children
+   * (default: the end) and with `options.id` (default: a generated id). Returns null when the view is not found; throws
+   * when the element or the parent is not found, the parent cannot hold it, or the id or index is invalid.
    */
   addDiagramObject(
     viewId: string,
     elementId: string,
     bounds: Bounds,
-    options?: DiagramObjectStyle & { parentId?: string }
+    options?: DiagramObjectStyle & NewChildOptions
   ): ViewDiagramObject | null {
     const viewElement = this.findView(viewId);
     if (!viewElement) return null;
 
-    const { parentId, ...style } = options ?? {};
-    const siblings = this.childListFor(viewElement, parentId);
-    const diagramObject = this.newDiagramObject(elementId, bounds, style);
-    siblings.push(diagramObject);
+    const { parentId, id, index, ...style } = options ?? {};
+    const owner = this.ownerFor(viewElement, parentId);
+    const position = insertPosition(owner, index);
+    const diagramObject = this.newDiagramObject(this.newId(id), elementId, bounds, style);
+    insertChild(owner, diagramObject, position);
     this.index.addId(diagramObject.id);
     this.index.shown(elementId, viewElement.id);
     return toViewChild(diagramObject) as ViewDiagramObject;
@@ -118,29 +140,31 @@ export class ViewManager {
 
   /**
    * Creates a group in a view, or inside `options.parentId`: a group or an ArchiMate diagram object in the view, at any
-   * depth, with `bounds` relative to it, as Archi allows. Returns null when the view is not found; throws when the
-   * parent is not found or cannot hold a group.
+   * depth, with `bounds` relative to it, as Archi allows, at `options.index` among the parent's children (default: the
+   * end) and with `options.id` (default: a generated id). Returns null when the view is not found; throws when the
+   * parent is not found or cannot hold a group, or the id or index is invalid.
    */
   addGroup(
     viewId: string,
     name: string,
     bounds: Bounds,
-    options?: DiagramObjectStyle & { parentId?: string; documentation?: string }
+    options?: DiagramObjectStyle & NewChildOptions & { documentation?: string }
   ): ViewGroup | null {
     const viewElement = this.findView(viewId);
     if (!viewElement) return null;
 
-    const { parentId, documentation, ...style } = options ?? {};
-    const siblings = this.childListFor(viewElement, parentId);
+    const { parentId, id, index, documentation, ...style } = options ?? {};
+    const owner = this.ownerFor(viewElement, parentId);
+    const position = insertPosition(owner, index);
     const group: Child = {
-      id: this.generateUniqueId(),
+      id: this.newId(id),
       type: 'Group',
       name,
       bounds: { ...bounds },
       ...(documentation !== undefined && { documentation }),
     };
     applyDiagramObjectStyle(group, style);
-    siblings.push(group);
+    insertChild(owner, group, position);
     this.index.addId(group.id);
     return toViewChild(group) as ViewGroup;
   }
@@ -149,14 +173,14 @@ export class ViewManager {
    * Creates a connection between two diagram objects in a view. With a relationship it is an ArchiMate connection, which
    * only an ArchiMate view can show. Without one it is the plain connection Archi draws between any objects: written
    * without xsi:type (a DiagramModelConnection) on an ArchiMate or sketch view, and as a CanvasModelConnection on a
-   * canvas.
+   * canvas. Its id is `options.id`, or a generated one.
    */
   addConnection(
     viewId: string,
     sourceObjectId: string,
     targetObjectId: string,
     relationshipId?: string,
-    options?: ConnectionStyle
+    options?: ConnectionStyle & { id?: string }
   ): ViewConnection | null {
     const viewElement = this.findView(viewId);
     if (!viewElement) return null;
@@ -180,14 +204,15 @@ export class ViewManager {
       }
     }
 
+    const { id, ...style } = options ?? {};
     const connection: SourceConnection = {
-      id: this.generateUniqueId(),
+      id: this.newId(id),
       ...connectionType(viewElement.type, relationshipId),
       source: sourceObjectId,
       target: targetObjectId,
       ...(relationshipId !== undefined && { archimateRelationship: relationshipId }),
     };
-    applyConnectionStyle(connection, options ?? {});
+    applyConnectionStyle(connection, style);
 
     sourceObject.sourceConnection = [...(sourceObject.sourceConnection ?? []), connection];
     targetObject.targetConnections = [...(targetObject.targetConnections ?? []), connection.id];
@@ -375,17 +400,27 @@ export class ViewManager {
   }
 
   /**
-   * The list a new group or ArchiMate diagram object goes into: the view's children, or those of the group or ArchiMate
-   * diagram object `parentId`, the containers Archi lets hold them (its `GroupEditPart` and `ArchimateElementEditPart`
-   * accept any diagram object). Throws when there is no such parent in the view.
+   * Where a new group or ArchiMate diagram object goes: the view, or the group or ArchiMate diagram object `parentId`,
+   * the containers Archi lets hold them (its `GroupEditPart` and `ArchimateElementEditPart` accept any diagram object).
+   * Throws when there is no such parent in the view.
    */
-  private childListFor(viewElement: Element, parentId: string | undefined): Child[] {
-    if (parentId === undefined) return (viewElement.child ??= []);
+  private ownerFor(viewElement: Element, parentId: string | undefined): Element | Child {
+    if (parentId === undefined) return viewElement;
     const parent = this.findChild(this.childrenOf(viewElement), parentId);
     if (!parent || !archimateContainerTypes.has(parent.type)) {
       throw new Error(`Group or diagram object with ID ${parentId} not found in view`);
     }
-    return (parent.child ??= []);
+    return parent;
+  }
+
+  /**
+   * The id for a new diagram child or connection: the one given, or a generated one. Throws when the given id is empty
+   * or already used in the model.
+   */
+  private newId(id: string | undefined): string {
+    if (id === undefined) return this.generateUniqueId();
+    if (!id || this.index.hasId(id)) throw new Error(`Id "${id}" is empty or already used in the model.`);
+    return id;
   }
 
   /**
@@ -434,13 +469,13 @@ export class ViewManager {
     return this.findConnection(children, connectionId) !== null;
   }
 
-  private newDiagramObject(elementId: string, bounds: Bounds, style: DiagramObjectStyle): Child {
+  private newDiagramObject(id: string, elementId: string, bounds: Bounds, style: DiagramObjectStyle): Child {
     // Verify the element exists in the model
     if (!this.findElementById(elementId)) {
       throw new Error(`Element with ID ${elementId} not found in model`);
     }
     const diagramObject: Child = {
-      id: this.generateUniqueId(),
+      id,
       type: 'DiagramObject',
       archimateElement: elementId,
       bounds: { ...bounds },

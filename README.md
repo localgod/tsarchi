@@ -475,11 +475,13 @@ model.addConnection(view.id, obj1.id, obj2.id, "relationship-id", {
   lineWidth: 2,
 });
 
-// Create groups to organize elements
+// Create groups to organize elements. Children are drawn in list order, so `index: 0` puts
+// the group behind the shapes added before it (default: the end, on top)
 const groupBounds = { x: 50, y: 50, width: 400, height: 150 };
 const group = model.addGroup(view.id, "Application Layer", groupBounds, {
   fillColor: "#e6f3ff",
   documentation: "Application layer components",
+  index: 0,
 });
 
 // Add elements into a group, or into another element's diagram object, with bounds relative to it
@@ -497,6 +499,10 @@ model.addGroup(
   { x: 20, y: 90, width: 300, height: 50 },
   { parentId: group.id },
 );
+
+// Ids are generated unless given. An editor can redo an undone add with the same id;
+// an id that is already used in the model throws
+model.addDiagramObject(view.id, "app-component-1-id", bounds1, { id: "id-redo" });
 ```
 
 ### View Management Operations

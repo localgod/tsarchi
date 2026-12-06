@@ -14,6 +14,7 @@ This project adheres to [Keep a CHANGELOG](http://keepachangelog.com/)
 - `updateConnectionStyle(viewId, connectionId, style)` changes the appearance of a view connection at any depth (`ConnectionStyle`): line colour and width, font and font colour, text alignment and position, `textRelativePosition`, `nameVisible`, `labelExpression`, and `lineStyle` for a connection that shows no relationship. `addConnection` takes the same settings ([#582](https://github.com/localgod/tsarchi/issues/582)).
 - `labelExpression` on diagram children and view connections, read from and written to Archi's `labelExpression` feature ([#582](https://github.com/localgod/tsarchi/issues/582)).
 - Code constants `LineWidth`, `LineStyle`, `ConnectionLineStyle`, `Gradient`, `IconVisible`, `ImagePosition` and `TextRelativePosition`, with Archi's values ([#582](https://github.com/localgod/tsarchi/issues/582)).
+- `addDiagramObject`, `addGroup` and `addConnection` take an `id` option, used instead of a generated id, so an editor can redo an undone add with the same id; it throws when the id is empty or already used in the model. `addDiagramObject` and `addGroup` also take `index`, the position among the parent's children and so the z-order (default: the end), which throws a RangeError when out of range, as in `moveDiagramObject` ([#581](https://github.com/localgod/tsarchi/issues/581)).
 
 ### Changed
 
@@ -23,6 +24,7 @@ This project adheres to [Keep a CHANGELOG](http://keepachangelog.com/)
 
 ### Fixed
 
+- `addDiagramObject` and `addGroup` no longer leave an empty child list on the parent when they throw ([#581](https://github.com/localgod/tsarchi/issues/581)).
 - A view without children has no `child` list in `getElement(viewId)` after `createView`, after a lookup that finds nothing, or after its last child is removed, as when it is loaded, instead of an empty list. A group or diagram object whose last child is moved out loses its list too. A view and its copy loaded back now compare equal ([#587](https://github.com/localgod/tsarchi/issues/587)).
 - An element, relationship or view without properties has no `properties` after loading from a file, a snapshot or JSON, as when it was made in code, instead of an empty list; diagram objects, connections, folders and the model already did this. A view and its copy loaded back now compare equal. `properties` was already optional in the types ([#584](https://github.com/localgod/tsarchi/issues/584)).
 - `addConnection` without a relationship creates the plain connection Archi draws between notes, groups and other objects, instead of an ArchiMate connection with no relationship: written without `xsi:type` (a DiagramModelConnection) on an ArchiMate or sketch view, as Archi writes it, and as `canvas:CanvasModelConnection` on a canvas. A relationship on a sketch or canvas view, which cannot show one, now throws ([#583](https://github.com/localgod/tsarchi/issues/583)).

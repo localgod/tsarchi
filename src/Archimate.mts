@@ -314,7 +314,9 @@ export class Archimate {
    * Deleting a model element also removes relationships pointing at it and
    * diagram objects that reference it. Deleting a relationship removes view
    * connections that reference it. Relationships attached to a removed
-   * relationship are removed as well.
+   * relationship are removed as well. Deleting a view removes what `deleteView`
+   * removes: the diagram model references to it in other views, with their
+   * connections.
    */
   public deleteElement(elementId: string): boolean {
     const location = this.findElementLocationById(elementId);
@@ -450,7 +452,8 @@ export class Archimate {
   /**
    * Removes what goes with elements or relationships deleted from top-level folders: their places in nested
    * folders, the relationships attached to them (transitively), and the diagram objects and view connections
-   * that show any of them. Returns the relationships removed with them and the ids of the removed view objects.
+   * that show any of them, and the diagram model references to deleted views. Returns the relationships removed with
+   * them and the ids of the removed view objects.
    * With `shownOnly`, only the views the index lists as showing them are visited, instead of every view; deletes of
    * many elements at once leave it off, as one pass over every view is then cheaper.
    */
@@ -480,6 +483,14 @@ export class Archimate {
       const removedIds = this.removeViewChildren(
         child => child.type === 'DiagramObject' && child.archimateElement !== undefined && elementIds.has(child.archimateElement),
         views
+      );
+      for (const id of removedIds) viewObjectIds.add(id);
+    }
+    // References to a deleted view can be in any view, as deleteView finds them
+    const viewIds = deletedIds.get('diagrams');
+    if (viewIds && viewIds.size > 0) {
+      const removedIds = this.removeViewChildren(
+        child => child.type === 'DiagramModelReference' && child.model !== undefined && viewIds.has(child.model)
       );
       for (const id of removedIds) viewObjectIds.add(id);
     }

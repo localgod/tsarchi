@@ -25,6 +25,7 @@ This project adheres to [Keep a CHANGELOG](http://keepachangelog.com/)
 
 ### Fixed
 
+- `deleteElement` and `deleteElements` on a view remove what `deleteView` removes: the diagram model references to it in other views, with their connections. Before, the references stayed and pointed at a missing view, so `toXml()` threw a validation error ([#591](https://github.com/localgod/tsarchi/issues/591)).
 - `addDiagramObject` and `addGroup` no longer leave an empty child list on the parent when they throw ([#581](https://github.com/localgod/tsarchi/issues/581)).
 - A view without children has no `child` list in `getElement(viewId)` after `createView`, after a lookup that finds nothing, or after its last child is removed, as when it is loaded, instead of an empty list. A group or diagram object whose last child is moved out loses its list too. A view and its copy loaded back now compare equal ([#587](https://github.com/localgod/tsarchi/issues/587)).
 - An element, relationship or view without properties has no `properties` after loading from a file, a snapshot or JSON, as when it was made in code, instead of an empty list; diagram objects, connections, folders and the model already did this. A view and its copy loaded back now compare equal. `properties` was already optional in the types ([#584](https://github.com/localgod/tsarchi/issues/584)).

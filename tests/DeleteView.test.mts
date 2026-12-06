@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
+import type { Archimate } from '../src/Archimate.mjs';
 import { archimateToSchema } from '../src/internal/SchemaAccess.mjs';
 import { collectById, parseFile } from './helpers.mjs';
 
@@ -35,6 +36,26 @@ describe('deleteView', () => {
     expect(saved.has('id-ref-other-view')).toBe(false);
     expect(saved.get('id-ref-detail')).toEqual(before.get('id-ref-detail'));
     expect(archimate.validateModel()).toEqual([]);
+  });
+});
+
+describe('deleteElement and deleteElements on a view', () => {
+  it.each([
+    ['deleteElement', (archimate: Archimate) => archimate.deleteElement('id-detail')],
+    ['deleteElements', (archimate: Archimate) => archimate.deleteElements(['id-detail'])],
+  ])('%s should remove what deleteView removes', async (_, remove) => {
+    const expected = await parseFile(viewReferences);
+    expected.deleteView('id-detail');
+    const archimate = await parseFile(viewReferences);
+
+    remove(archimate);
+
+    expect(archimate.validateModel()).toEqual([]);
+    expect(archimate.toXml()).toBe(expected.toXml());
+    // The index forgets the removed references, so their ids can be used again
+    expect(() =>
+      archimate.addDiagramObject('id-other', 'id-portal', { x: 0, y: 0, width: 120, height: 55 }, { id: 'id-ref-detail' })
+    ).not.toThrow();
   });
 });
 

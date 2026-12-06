@@ -88,7 +88,9 @@ describe('deleteImpact', () => {
     }
     for (const id of views) {
       expectImpact(model, model.deleteImpact([id]), copy => copy.deleteView(id), id);
+      expectImpact(model, model.deleteImpact([id]), copy => copy.deleteElement(id), `deleteElement ${id}`);
     }
+    expectImpact(model, model.deleteImpact(views), copy => copy.deleteElements(views), 'every view');
     // Several at once: every other element and relationship
     const some = concepts.filter((_, i) => i % 2 === 0);
     expectImpact(model, model.deleteImpact(some), copy => copy.deleteElements(some), 'every other concept');

@@ -8,6 +8,19 @@ This project adheres to [Keep a CHANGELOG](http://keepachangelog.com/)
 
 ## [Unreleased]
 
+### Added
+
+- `updateDiagramObjectStyle` takes every appearance setting Archi offers for a diagram child (`DiagramObjectStyle`): besides fill, line and font colour, text alignment and figure, also `font`, `lineWidth`, `alpha`, `lineAlpha`, `lineStyle`, `deriveElementLineColor`, `gradient`, `textPosition`, `borderType`, `borderColor`, `imagePath`, `imagePosition`, `iconVisible`, `iconColor` and `labelExpression`. `null` removes a setting, so Archi's default applies again. `addDiagramObject` and `addGroup` take the same settings ([#582](https://github.com/localgod/tsarchi/issues/582)).
+- `updateConnectionStyle(viewId, connectionId, style)` changes the appearance of a view connection at any depth (`ConnectionStyle`): line colour and width, font and font colour, text alignment and position, `textRelativePosition`, `nameVisible`, `labelExpression`, and `lineStyle` for a connection that shows no relationship. `addConnection` takes the same settings ([#582](https://github.com/localgod/tsarchi/issues/582)).
+- `labelExpression` on diagram children and view connections, read from and written to Archi's `labelExpression` feature ([#582](https://github.com/localgod/tsarchi/issues/582)).
+- Code constants `LineWidth`, `LineStyle`, `ConnectionLineStyle`, `Gradient`, `IconVisible`, `ImagePosition` and `TextRelativePosition`, with Archi's values ([#582](https://github.com/localgod/tsarchi/issues/582)).
+
+### Changed
+
+- ⚠️ Breaking: style settings are checked. A colour must be `#rrggbb`, `lineWidth` one of Archi's 1–3, and every code one of its constant's values. A setting on a kind of shape that does not have it throws, such as `textPosition` on an image or `borderType` on an ArchiMate diagram object, as does `lineStyle` on a connection that shows a relationship. Every setting is checked before any is applied, so a refused style changes nothing ([#582](https://github.com/localgod/tsarchi/issues/582)).
+- ⚠️ Breaking: in `updateDiagramObjectStyle`, a setting given as `undefined` is left as it is; use `null` to remove it ([#582](https://github.com/localgod/tsarchi/issues/582)).
+- A setting equal to Archi's default is not written, as Archi does: for example `textAlignment` Center, `lineWidth` 1 or a connection's `textPosition` Middle, set through `addDiagramObject`, `addGroup`, `addConnection` or `updateDiagramObjectStyle` ([#582](https://github.com/localgod/tsarchi/issues/582)).
+
 ## [5.0.0] - 2026-11-28
 
 ### Added

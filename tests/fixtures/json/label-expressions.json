@@ -1,0 +1,210 @@
+{
+  "formatVersion": 1,
+  "model": {
+    "id": "id-label-model",
+    "name": "label expressions",
+    "version": "5.0.0"
+  },
+  "folders": [
+    {
+      "id": "id-label-strategy",
+      "type": "strategy",
+      "name": "Strategy"
+    },
+    {
+      "id": "id-label-business",
+      "type": "business",
+      "name": "Business",
+      "members": [
+        "id-label-customer",
+        "id-label-insurant"
+      ]
+    },
+    {
+      "id": "id-label-application",
+      "type": "application",
+      "name": "Application"
+    },
+    {
+      "id": "id-label-technology",
+      "type": "technology",
+      "name": "Technology & Physical"
+    },
+    {
+      "id": "id-label-motivation",
+      "type": "motivation",
+      "name": "Motivation"
+    },
+    {
+      "id": "id-label-implementation",
+      "type": "implementation_migration",
+      "name": "Implementation & Migration"
+    },
+    {
+      "id": "id-label-other",
+      "type": "other",
+      "name": "Other"
+    },
+    {
+      "id": "id-label-relations",
+      "type": "relations",
+      "name": "Relations",
+      "members": [
+        "id-label-assignment"
+      ]
+    },
+    {
+      "id": "id-label-views",
+      "type": "diagrams",
+      "name": "Views",
+      "members": [
+        "id-label-view"
+      ]
+    }
+  ],
+  "elements": [
+    {
+      "id": "id-label-customer",
+      "type": "BusinessActor",
+      "name": "Customer",
+      "properties": [
+        {
+          "key": "Owner",
+          "value": "Sales"
+        }
+      ]
+    },
+    {
+      "id": "id-label-insurant",
+      "type": "BusinessRole",
+      "name": "Insurant"
+    }
+  ],
+  "relationships": [
+    {
+      "id": "id-label-assignment",
+      "type": "AssignmentRelationship",
+      "name": "plays",
+      "source": "id-label-customer",
+      "target": "id-label-insurant"
+    }
+  ],
+  "views": [
+    {
+      "id": "id-label-view",
+      "type": "ArchimateDiagramModel",
+      "name": "Labels",
+      "children": [
+        {
+          "id": "id-label-group",
+          "type": "Group",
+          "name": "Customers",
+          "bounds": {
+            "x": 12,
+            "y": 12,
+            "width": 400,
+            "height": 160
+          },
+          "features": [
+            {
+              "key": "labelExpression",
+              "value": "${name} (${type})"
+            }
+          ],
+          "children": [
+            {
+              "id": "id-label-dmo-customer",
+              "type": "DiagramObject",
+              "archimateElement": "id-label-customer",
+              "bounds": {
+                "x": 24,
+                "y": 36,
+                "width": 120,
+                "height": 55
+              },
+              "features": [
+                {
+                  "key": "lineAlpha",
+                  "value": "128"
+                },
+                {
+                  "key": "labelExpression",
+                  "value": "${name}\n${property:Owner}"
+                }
+              ]
+            },
+            {
+              "id": "id-label-dmo-insurant",
+              "type": "DiagramObject",
+              "archimateElement": "id-label-insurant",
+              "bounds": {
+                "x": 228,
+                "y": 36,
+                "width": 120,
+                "height": 55
+              },
+              "targetConnections": [
+                "id-label-connection"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "id-label-note",
+          "type": "Note",
+          "bounds": {
+            "x": 12,
+            "y": 192,
+            "width": 185,
+            "height": 80
+          },
+          "textAlignment": "left",
+          "content": "Labels follow the elements.",
+          "features": [
+            {
+              "key": "labelExpression",
+              "value": "${content}"
+            }
+          ]
+        }
+      ],
+      "connections": [
+        {
+          "id": "id-label-connection",
+          "type": "Connection",
+          "source": "id-label-dmo-customer",
+          "target": "id-label-dmo-insurant",
+          "archimateRelationship": "id-label-assignment",
+          "features": [
+            {
+              "key": "labelExpression",
+              "value": "${name}"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "extensions": {
+    "xmlDeclaration": [
+      {
+        "name": "version",
+        "value": "1.0"
+      },
+      {
+        "name": "encoding",
+        "value": "UTF-8"
+      }
+    ],
+    "namespaces": [
+      {
+        "prefix": "xsi",
+        "uri": "http://www.w3.org/2001/XMLSchema-instance"
+      },
+      {
+        "prefix": "archimate",
+        "uri": "http://www.archimatetool.com/archimate"
+      }
+    ]
+  }
+}

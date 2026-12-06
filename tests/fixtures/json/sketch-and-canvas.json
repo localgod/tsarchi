@@ -79,7 +79,6 @@
           "lineColor": "#111111",
           "borderColor": "#000000",
           "imagePath": "images/block.png",
-          "imagePosition": 2,
           "locked": true,
           "hintTitle": "Block hint",
           "content": "Block",
@@ -219,7 +218,6 @@
             "width": 75,
             "height": 100
           },
-          "textPosition": "bottom",
           "lineColor": "#000000",
           "targetConnections": [
             "id-sketch-connection"

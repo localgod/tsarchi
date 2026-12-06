@@ -49,6 +49,8 @@ export const childFeatures: readonly AttributeSpec[] = [
   ['iconColor', 'iconColor', 'string'],
   ['deriveElementLineColor', 'deriveElementLineColor', 'boolean'],
   ['lineStyle', 'lineStyle', 'number'],
+  // TextRenderer.FEATURE_NAME in com.archimatetool.editor
+  ['labelExpression', 'labelExpression', 'string'],
 ];
 
 /**
@@ -74,6 +76,8 @@ export const connectionAttributes: readonly AttributeSpec[] = [
 export const connectionFeatures: readonly AttributeSpec[] = [
   ['nameVisible', 'nameVisible', 'boolean'],
   ['textRelativePosition', 'textRelativePosition', 'number'],
+  // TextRenderer.FEATURE_NAME in com.archimatetool.editor
+  ['labelExpression', 'labelExpression', 'string'],
 ];
 
 /**

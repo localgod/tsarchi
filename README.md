@@ -257,6 +257,12 @@ const between = model.findRelationshipsBetween("source-element-id", "target-elem
 model.deleteRelationship(relationship.id);
 ```
 
+To offer only the relationship types a save will accept, ask `allowedRelationshipTypesBetween` with the ids of the two ends. `allowedRelationshipTypes(sourceType, targetType)` reads the relationships matrix for two types; this method checks the concepts themselves, as `upsertRelationship` does: on a Junction, the relationships already on it must keep their type and stay allowed between the concepts it links, and a relationship cannot connect to itself or to one of its own endpoints. It returns an empty list when either id is not an element or relationship:
+
+```typescript
+const types = model.allowedRelationshipTypesBetween("source-element-id", "junction-id");
+```
+
 To delete many elements or relationships, pass them to `deleteElements` in one call. It removes the same as `deleteElement` for each id, including attached relationships and the diagram objects and connections that show them, but goes through the model and its views once instead of once per id. It returns the ids it found:
 
 ```typescript
@@ -608,7 +614,7 @@ TSArchi reports problems instead of silently changing the model:
 - `upsertElement()` and `upsertRelationship()` match on `id`, and throw when the id is already used by something else
 - `addDiagramObject()`, `addGroup()` and `addConnection()` return `null` when the view does not exist, and throw when the element, relationship, parent or diagram object they refer to does not; the update and remove methods return `false` or an empty list instead
 - Models are validated before saving to catch duplicate IDs, unknown types, broken relationships, broken view references, and references to missing profiles
-- Relationship types are checked against Archi's relationships matrix, including its Junction rules. `upsertRelationship()` throws for a type Archi would not allow
+- Relationship types are checked against Archi's relationships matrix, including its Junction rules. `upsertRelationship()` throws for a type Archi would not allow, and `allowedRelationshipTypesBetween()` lists the types it accepts
 
 Every issue from `validateModel()` has a `severity`. Only `error` issues stop a model from being saved. `warning` issues cover models Archi still opens and saves: unnamed elements, and relationships that Archi's matrix rejects (older models often have them). Elements and relationships with a type tsarchi does not know (`unknown-type`), such as content from a newer Archi or a plugin, are also warnings: they are kept as loaded and written back unchanged. `upsertElement()` and `upsertRelationship()` still throw for an unknown type.
 

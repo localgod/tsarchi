@@ -13,6 +13,7 @@ import type { Bounds } from './interfaces/Bounds.mjs';
 import type { ConnectionStyle, DiagramObjectStyle } from './interfaces/DiagramStyle.mjs';
 import type { DrawioOptions } from './interfaces/DrawioOptions.mjs';
 import type { DeleteImpact } from './interfaces/DeleteImpact.mjs';
+import type { RelationshipIssue } from './interfaces/RelationshipIssue.mjs';
 import { ArchimateValidationError } from './interfaces/ValidationIssue.mjs';
 import type { ValidationIssue, ValidationIssueCode } from './interfaces/ValidationIssue.mjs';
 import { ArchimateParseError } from './interfaces/ArchimateParseError.mjs';
@@ -523,16 +524,34 @@ export class Archimate {
   }
 
   /**
-   * Inserts or updates a relationship in the relations folder.
-   *
-   * Updates are matched on `id`. A relationship without an `id` is always added with a new one.
-   * Returns a copy of the inserted or updated relationship.
+   * Checks a relationship as `upsertRelationship` does, without changing the model: returns why it would be rejected,
+   * with the message of the error it would throw, or null when it would be saved. The checks run in the same order, so
+   * the first problem found is the one `upsertRelationship` reports:
+   * - `unknown-type`: the type is not an ArchiMate relationship type;
+   * - `unknown-access-type`: `accessType` is not one of `AccessType`;
+   * - `relationship-missing-source`, `relationship-missing-target`: the end is not an element or relationship in the
+   *   model;
+   * - `relationship-endpoint-not-allowed`, `relationship-type-not-allowed`, `junction-relationship-type-mismatch`: the
+   *   type is not allowed between the two ends (see `allowedRelationshipTypesBetween`);
+   * - `duplicate-id`: the id is used by something other than a relationship, so it cannot be added or updated.
    */
-  public upsertRelationship(relationship: RelationshipInput): Relationship {
-    this.assertRelationshipType(relationship.type);
-    assertOptionalCode('accessType', relationship.accessType, AccessType);
-    const source = this.relationshipEndpoint(relationship.source, 'source');
-    const target = this.relationshipEndpoint(relationship.target, 'target');
+  public checkRelationship(relationship: RelationshipInput): RelationshipIssue | null {
+    if (elementTypeToFolderKey.get(relationship.type as ArchimateModelType) !== 'relations') {
+      return { code: 'unknown-type', message: `Unknown relationship type "${relationship.type}".` };
+    }
+    try {
+      assertOptionalCode('accessType', relationship.accessType, AccessType);
+    } catch (error) {
+      return { code: 'unknown-access-type', message: (error as Error).message };
+    }
+    const source = this.findRelationshipEndpoint(relationship.source);
+    if (!source) {
+      return { code: 'relationship-missing-source', message: `Relationship source element "${relationship.source}" not found in model.` };
+    }
+    const target = this.findRelationshipEndpoint(relationship.target);
+    if (!target) {
+      return { code: 'relationship-missing-target', message: `Relationship target element "${relationship.target}" not found in model.` };
+    }
     const typeIssue = this.relationshipTypeIssue(
       relationship,
       source,
@@ -540,17 +559,29 @@ export class Archimate {
       id => this.index.element(id)?.element,
       id => this.index.relationshipsOf(id)
     );
-    if (typeIssue) throw new Error(typeIssue.message);
+    if (typeIssue) return typeIssue;
+
+    if (relationship.id && this.hasId(relationship.id) && this.index.element(relationship.id)?.folderKey !== 'relations') {
+      return { code: 'duplicate-id', message: `ID "${relationship.id}" is already in use.` };
+    }
+    return null;
+  }
+
+  /**
+   * Inserts or updates a relationship in the relations folder.
+   *
+   * Updates are matched on `id`. A relationship without an `id` is always added with a new one.
+   * Returns a copy of the inserted or updated relationship.
+   */
+  public upsertRelationship(relationship: RelationshipInput): Relationship {
+    const issue = this.checkRelationship(relationship);
+    if (issue) throw new Error(issue.message);
 
     const folder = this.model.relations;
     if (!folder.elements) folder.elements = [];
 
     const entry = relationship.id ? this.index.element(relationship.id) : undefined;
     const existingRelationship = entry?.folderKey === 'relations' ? (entry.element as Relationship) : undefined;
-
-    if (!existingRelationship && relationship.id && this.hasId(relationship.id)) {
-      throw new Error(`ID "${relationship.id}" is already in use.`);
-    }
 
     if (existingRelationship) {
       this.updateInPlace('relations', existingRelationship, relationship);
@@ -1595,15 +1626,6 @@ export class Archimate {
     }
   }
 
-  /**
-   * Returns the element or relationship a new relationship starts or ends on; throws when there is none.
-   */
-  private relationshipEndpoint(elementId: string, endpoint: 'source' | 'target'): Element {
-    const element = this.findRelationshipEndpoint(elementId);
-    if (!element) throw new Error(`Relationship ${endpoint} element "${elementId}" not found in model.`);
-    return element;
-  }
-
   /** The element or relationship with this id, which a relationship can start or end on; views are not. */
   private findRelationshipEndpoint(elementId: string): Element | undefined {
     const element = this.index.element(elementId)?.element;
@@ -1738,7 +1760,7 @@ export class Archimate {
     target: Element,
     lookup: (id: string) => Element | undefined,
     relationshipsOf: (id: string) => Relationship[]
-  ): Pick<PendingIssue, 'code' | 'message'> | null {
+  ): (RelationshipIssue & { code: ValidationIssueCode }) | null {
     const label = relationship.id ? `Relationship "${relationship.id}"` : 'Relationship';
     const isRelationship = (element: Element) => elementTypeToFolderKey.get(element.type) === 'relations';
     const type = relationship.type;
@@ -1768,7 +1790,7 @@ export class Archimate {
       (from?.type === 'Grouping' || from?.type === 'Location') &&
       ['AggregationRelationship', 'CompositionRelationship'].includes(relationshipType);
 
-    const junctionIssue = (junction: Element, side: 'source' | 'target'): Pick<PendingIssue, 'code' | 'message'> | null => {
+    const junctionIssue = (junction: Element, side: 'source' | 'target'): (RelationshipIssue & { code: ValidationIssueCode }) | null => {
       const others = relationshipsOf(junction.id).filter(other => other.id !== relationship.id);
 
       // Relationships on the other side of the Junction must be valid between the concepts it links.

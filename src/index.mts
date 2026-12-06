@@ -19,6 +19,7 @@ export * from "./interfaces/ModelSnapshot.mjs";
 export * from "./interfaces/Profile.mjs";
 export * from "./interfaces/Property.mjs";
 export * from "./interfaces/Relationship.mjs";
+export * from "./interfaces/RelationshipIssue.mjs";
 export * from "./interfaces/SourceConnection.mjs";
 export * from "./interfaces/ValidationIssue.mjs";
 export * from "./interfaces/View.mjs";

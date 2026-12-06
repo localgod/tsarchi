@@ -263,6 +263,19 @@ To offer only the relationship types a save will accept, ask `allowedRelationshi
 const types = model.allowedRelationshipTypesBetween("source-element-id", "junction-id");
 ```
 
+To tell a user why one relationship would be rejected before saving it, `checkRelationship` runs the checks `upsertRelationship` runs, in the same order, without changing the model. It returns null when the relationship would be saved, or the issue with a `code` and the `message` `upsertRelationship` would throw:
+
+```typescript
+const issue = model.checkRelationship({
+  type: "FlowRelationship",
+  source: "source-element-id",
+  target: "junction-id",
+});
+if (issue?.code === "junction-relationship-type-mismatch") {
+  // All relationships on a Junction must have the same type
+}
+```
+
 To delete many elements or relationships, pass them to `deleteElements` in one call. It removes the same as `deleteElement` for each id, including attached relationships and the diagram objects and connections that show them, but goes through the model and its views once instead of once per id. It returns the ids it found:
 
 ```typescript

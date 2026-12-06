@@ -263,6 +263,18 @@ To delete many elements or relationships, pass them to `deleteElements` in one c
 const deleted = model.deleteElements(unusedElementIds);
 ```
 
+To tell a user what a delete takes with it before doing it, `deleteImpact` works it out without changing the model, for elements, relationships and views: the relationships attached to a deleted one, transitively, and per view the diagram children and connections that go. `deleteFolderImpact` does the same for `deleteFolder`:
+
+```typescript
+const impact = model.deleteImpact([elementId]);
+const shapes = impact.viewObjects.reduce((count, entry) => count + entry.ids.length, 0);
+console.log(
+  `This also removes ${impact.relationships.length} relationships and ${shapes} shapes and connections on ${impact.viewObjects.length} views`,
+);
+
+const folderImpact = model.deleteFolderImpact(folderId); // null when there is no such folder
+```
+
 `findReachableElements` finds the elements within a number of relationships of an element, for example to build a view of everything around it. It returns copies of the start element first and then the others by distance, each once. Relationships that end on another relationship are not followed:
 
 ```typescript

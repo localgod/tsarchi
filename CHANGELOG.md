@@ -21,6 +21,10 @@ This project adheres to [Keep a CHANGELOG](http://keepachangelog.com/)
 - ⚠️ Breaking: in `updateDiagramObjectStyle`, a setting given as `undefined` is left as it is; use `null` to remove it ([#582](https://github.com/localgod/tsarchi/issues/582)).
 - A setting equal to Archi's default is not written, as Archi does: for example `textAlignment` Center, `lineWidth` 1 or a connection's `textPosition` Middle, set through `addDiagramObject`, `addGroup`, `addConnection` or `updateDiagramObjectStyle` ([#582](https://github.com/localgod/tsarchi/issues/582)).
 
+### Fixed
+
+- A view without children has no `child` list in `getElement(viewId)` after `createView`, after a lookup that finds nothing, or after its last child is removed, as when it is loaded, instead of an empty list. A group or diagram object whose last child is moved out loses its list too. A view and its copy loaded back now compare equal ([#587](https://github.com/localgod/tsarchi/issues/587)).
+
 ## [5.0.0] - 2026-11-28
 
 ### Added

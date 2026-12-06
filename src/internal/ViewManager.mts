@@ -146,7 +146,10 @@ export class ViewManager {
   }
 
   /**
-   * Creates a connection between two diagram objects in a view
+   * Creates a connection between two diagram objects in a view. With a relationship it is an ArchiMate connection, which
+   * only an ArchiMate view can show. Without one it is the plain connection Archi draws between any objects: written
+   * without xsi:type (a DiagramModelConnection) on an ArchiMate or sketch view, and as a CanvasModelConnection on a
+   * canvas.
    */
   addConnection(
     viewId: string,
@@ -157,6 +160,9 @@ export class ViewManager {
   ): ViewConnection | null {
     const viewElement = this.findView(viewId);
     if (!viewElement) return null;
+    if (relationshipId !== undefined && viewElement.type !== 'ArchimateDiagramModel') {
+      throw new Error(`View ${viewId} is a ${viewElement.type}; only an ArchiMate view can show a relationship`);
+    }
 
     const children = this.childrenOf(viewElement);
     const sourceObject = this.findChild(children, sourceObjectId);
@@ -176,7 +182,7 @@ export class ViewManager {
 
     const connection: SourceConnection = {
       id: this.generateUniqueId(),
-      type: 'Connection',
+      ...connectionType(viewElement.type, relationshipId),
       source: sourceObjectId,
       target: targetObjectId,
       ...(relationshipId !== undefined && { archimateRelationship: relationshipId }),
@@ -479,4 +485,16 @@ function findNestedFolder(folders: Folder[], elementId: string): Folder | undefi
     if (found) return found;
   }
   return undefined;
+}
+
+/**
+ * The type of a new view connection, as Archi creates it. One that shows a relationship is `archimate:Connection`
+ * (DiagramModelArchimateConnection). A plain one on an ArchiMate or sketch view is a DiagramModelConnection, the
+ * declared type of `sourceConnections`, so EMF leaves out its xsi:type; tsarchi reads that as `Connection` with
+ * `implicitType`. A canvas has its own `canvas:CanvasModelConnection`.
+ */
+function connectionType(viewType: string, relationshipId: string | undefined): Pick<SourceConnection, 'type' | 'implicitType'> {
+  if (relationshipId !== undefined) return { type: 'Connection' };
+  if (viewType === 'CanvasModel') return { type: 'CanvasModelConnection' };
+  return { type: 'Connection', implicitType: true };
 }

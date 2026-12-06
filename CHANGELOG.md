@@ -25,6 +25,7 @@ This project adheres to [Keep a CHANGELOG](http://keepachangelog.com/)
 
 - A view without children has no `child` list in `getElement(viewId)` after `createView`, after a lookup that finds nothing, or after its last child is removed, as when it is loaded, instead of an empty list. A group or diagram object whose last child is moved out loses its list too. A view and its copy loaded back now compare equal ([#587](https://github.com/localgod/tsarchi/issues/587)).
 - An element, relationship or view without properties has no `properties` after loading from a file, a snapshot or JSON, as when it was made in code, instead of an empty list; diagram objects, connections, folders and the model already did this. A view and its copy loaded back now compare equal. `properties` was already optional in the types ([#584](https://github.com/localgod/tsarchi/issues/584)).
+- `addConnection` without a relationship creates the plain connection Archi draws between notes, groups and other objects, instead of an ArchiMate connection with no relationship: written without `xsi:type` (a DiagramModelConnection) on an ArchiMate or sketch view, as Archi writes it, and as `canvas:CanvasModelConnection` on a canvas. A relationship on a sketch or canvas view, which cannot show one, now throws ([#583](https://github.com/localgod/tsarchi/issues/583)).
 
 ## [5.0.0] - 2026-11-28
 

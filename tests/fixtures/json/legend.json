@@ -1,0 +1,212 @@
+{
+  "formatVersion": 1,
+  "model": {
+    "id": "id-legend-model",
+    "name": "legend",
+    "version": "5.0.0"
+  },
+  "folders": [
+    {
+      "id": "id-legend-strategy",
+      "type": "strategy",
+      "name": "Strategy"
+    },
+    {
+      "id": "id-legend-business",
+      "type": "business",
+      "name": "Business",
+      "members": [
+        "id-legend-customer",
+        "id-legend-insurant"
+      ]
+    },
+    {
+      "id": "id-legend-application",
+      "type": "application",
+      "name": "Application"
+    },
+    {
+      "id": "id-legend-technology",
+      "type": "technology",
+      "name": "Technology & Physical"
+    },
+    {
+      "id": "id-legend-motivation",
+      "type": "motivation",
+      "name": "Motivation"
+    },
+    {
+      "id": "id-legend-implementation",
+      "type": "implementation_migration",
+      "name": "Implementation & Migration"
+    },
+    {
+      "id": "id-legend-other",
+      "type": "other",
+      "name": "Other"
+    },
+    {
+      "id": "id-legend-relations",
+      "type": "relations",
+      "name": "Relations",
+      "members": [
+        "id-legend-assignment"
+      ]
+    },
+    {
+      "id": "id-legend-views",
+      "type": "diagrams",
+      "name": "Views",
+      "members": [
+        "id-legend-view"
+      ]
+    }
+  ],
+  "elements": [
+    {
+      "id": "id-legend-customer",
+      "type": "BusinessActor",
+      "name": "Customer"
+    },
+    {
+      "id": "id-legend-insurant",
+      "type": "BusinessRole",
+      "name": "Insurant"
+    }
+  ],
+  "relationships": [
+    {
+      "id": "id-legend-assignment",
+      "type": "AssignmentRelationship",
+      "source": "id-legend-customer",
+      "target": "id-legend-insurant"
+    }
+  ],
+  "views": [
+    {
+      "id": "id-legend-view",
+      "type": "ArchimateDiagramModel",
+      "name": "Legend View",
+      "children": [
+        {
+          "id": "id-legend-customer-object",
+          "type": "DiagramObject",
+          "archimateElement": "id-legend-customer",
+          "bounds": {
+            "x": 24,
+            "y": 24,
+            "width": 120,
+            "height": 55
+          }
+        },
+        {
+          "id": "id-legend-insurant-object",
+          "type": "DiagramObject",
+          "archimateElement": "id-legend-insurant",
+          "bounds": {
+            "x": 216,
+            "y": 24,
+            "width": 120,
+            "height": 55
+          },
+          "targetConnections": [
+            "id-legend-assignment-connection"
+          ]
+        },
+        {
+          "id": "id-legend-default",
+          "type": "Note",
+          "name": "Legend",
+          "bounds": {
+            "x": 384,
+            "y": 24,
+            "width": 210,
+            "height": 320
+          },
+          "textAlignment": "left",
+          "features": [
+            {
+              "key": "legend",
+              "value": "display=15,rows=15,offset=0,color=1,sort=1"
+            }
+          ]
+        },
+        {
+          "id": "id-legend-group",
+          "type": "Group",
+          "name": "Key",
+          "bounds": {
+            "x": 24,
+            "y": 120,
+            "width": 300,
+            "height": 240
+          },
+          "textAlignment": "left",
+          "children": [
+            {
+              "id": "id-legend-styled",
+              "type": "Note",
+              "name": "Key to the view",
+              "bounds": {
+                "x": 12,
+                "y": 24,
+                "width": 250,
+                "height": 180
+              },
+              "textAlignment": "left",
+              "fillColor": "#ffffff",
+              "lineWidth": 2,
+              "font": "1|Arial|9.0|0|WINDOWS|1|-12|0|0|0|400|0|0|0|0|3|2|1|34|Arial",
+              "documentation": "Elements only, sorted by name.",
+              "features": [
+                {
+                  "key": "legend",
+                  "value": "display=5,rows=8,offset=-20,color=0,sort=0"
+                },
+                {
+                  "key": "gradient",
+                  "value": "0"
+                },
+                {
+                  "key": "lineAlpha",
+                  "value": "128"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "connections": [
+        {
+          "id": "id-legend-assignment-connection",
+          "type": "Connection",
+          "source": "id-legend-customer-object",
+          "target": "id-legend-insurant-object",
+          "archimateRelationship": "id-legend-assignment"
+        }
+      ]
+    }
+  ],
+  "extensions": {
+    "xmlDeclaration": [
+      {
+        "name": "version",
+        "value": "1.0"
+      },
+      {
+        "name": "encoding",
+        "value": "UTF-8"
+      }
+    ],
+    "namespaces": [
+      {
+        "prefix": "xsi",
+        "uri": "http://www.w3.org/2001/XMLSchema-instance"
+      },
+      {
+        "prefix": "archimate",
+        "uri": "http://www.archimatetool.com/archimate"
+      }
+    ]
+  }
+}

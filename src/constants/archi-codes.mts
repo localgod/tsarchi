@@ -131,3 +131,9 @@ export const Viewpoint = Object.freeze({
   ImplementationMigration: 'implementation_migration',
   Layered: 'layered',
 } as const);
+
+/** `colorScheme` of a legend: the colours of its icons. Core, the ArchiMate colours, is Archi's default; User takes the fill colours from each user's Archi preferences, which the model does not store. */
+export const LegendColorScheme = Object.freeze({ None: 0, Core: 1, User: 2 } as const);
+
+/** `sort` of a legend: by name (elements, then relations), or by category (Strategy, Business, …) and then name, Archi's default. */
+export const LegendSort = Object.freeze({ Name: 0, Category: 1 } as const);

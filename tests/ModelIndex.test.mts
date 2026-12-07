@@ -133,6 +133,7 @@ describe('the lookups behind hasId, getElement and findRelationshipsForElement',
       (archimate, viewId, [a]) => archimate.addGroup(viewId, 'Group', { x: 0, y: 0, width: 10, height: 10 }, { parentId: a }),
     ],
     ['addNote', (archimate, viewId) => archimate.addNote(viewId, 'Note', { x: 0, y: 0, width: 185, height: 80 })],
+    ['addLegend', (archimate, viewId) => archimate.addLegend(viewId, { x: 0, y: 0, width: 210, height: 320 })],
     [
       'addNote into a diagram object',
       (archimate, viewId, [a]) => archimate.addNote(viewId, 'Note', { x: 0, y: 0, width: 185, height: 80 }, { parentId: a }),

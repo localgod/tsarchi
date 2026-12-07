@@ -16,6 +16,7 @@ export * from "./interfaces/Folder.mjs";
 export * from "./interfaces/Model.mjs";
 export * from "./interfaces/ModelJson.mjs";
 export * from "./interfaces/ModelSnapshot.mjs";
+export * from "./interfaces/Point.mjs";
 export * from "./interfaces/Profile.mjs";
 export * from "./interfaces/Property.mjs";
 export * from "./interfaces/Relationship.mjs";

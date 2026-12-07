@@ -623,6 +623,20 @@ model.updateConnectionStyle("view-id", "connection-id", {
   textRelativePosition: TextRelativePosition.North,
 });
 
+// Make a connection bend at absolute points on the view, from source to target. tsarchi stores them as Archi
+// does, as offsets from the centres of both ends, so set the route again after moving an end. [] removes the
+// bendpoints. getConnectionRoute reads them back as absolute points.
+model.setConnectionRoute("view-id", "connection-id", [
+  { x: 200, y: 80 },
+  { x: 200, y: 300 },
+]);
+const route = model.getConnectionRoute("view-id", "connection-id"); // [{ x: 200, y: 80 }, { x: 200, y: 300 }]
+
+// The same bendpoints in the relative form Archi writes, as a ConnectionStyle setting.
+model.updateConnectionStyle("view-id", "connection-id", {
+  bendpoints: [{ startX: 0, startY: 80, endX: -200, endY: 0 }],
+});
+
 // Take a diagram object (or a group, note or view reference) off a view, with what is nested in it and every
 // connection to or from any of them. The elements and relationships they show stay in the model.
 // Returns the ids of everything removed, empty if the view or object is not found.

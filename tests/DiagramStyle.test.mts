@@ -58,6 +58,7 @@ const connectionKeys: (keyof ConnectionStyle)[] = [
   'textRelativePosition',
   'nameVisible',
   'labelExpression',
+  'bendpoints',
 ];
 
 function allChildren(children: ViewChild[]): ViewChild[] {
@@ -342,6 +343,53 @@ describe('appearance settings', () => {
         'Unknown textPosition 3; expected one of 0, 1, 2.'
       );
       expect(connection(connectionId).lineColor).toBeUndefined();
+    });
+
+    it('sets bendpoints in the form Archi writes, and removes them given null or an empty array', () => {
+      const points = [
+        { startX: 40, startY: -20, endX: -60, endY: 30 },
+        { startX: 0, startY: 0, endX: 5, endY: 0 },
+      ];
+      expect(archimate.updateConnectionStyle(viewId, connectionId, { bendpoints: points })).toBe(true);
+      points[0].startX = 999;
+      expect(connection(connectionId).bendpoints).toEqual([
+        { startX: 40, startY: -20, endX: -60, endY: 30 },
+        { startX: 0, startY: 0, endX: 5, endY: 0 },
+      ]);
+      expect(archimate.toXml()).toMatch(/<bendpoint startX="40" startY="-20" endX="-60" endY="30"\/>\s*<bendpoint endX="5"\/>/);
+
+      const loaded = Archimate.fromXml(archimate.toXml());
+      expect(loaded.getView(viewId)!.children).toEqual(archimate.getView(viewId)!.children);
+
+      archimate.updateConnectionStyle(viewId, connectionId, { bendpoints: null });
+      expect(connection(connectionId).bendpoints).toBeUndefined();
+      expect(archimate.toXml()).not.toContain('<bendpoint');
+
+      archimate.updateConnectionStyle(viewId, connectionId, { bendpoints: points });
+      archimate.updateConnectionStyle(viewId, connectionId, { bendpoints: [] });
+      expect(connection(connectionId).bendpoints).toBeUndefined();
+      expect(archimate.toXml()).not.toContain('<bendpoint');
+
+      const plain = archimate.addConnection(viewId, objectId, groupId, undefined, {
+        bendpoints: [{ startX: 0, startY: 50, endX: 0, endY: -50 }],
+      })!;
+      expect(plain.bendpoints).toEqual([{ startX: 0, startY: 50, endX: 0, endY: -50 }]);
+    });
+
+    it('refuses bendpoints that are not whole-number offsets, changing nothing', () => {
+      for (const [bendpoints, message] of [
+        [{ startX: 1 }, 'Invalid bendpoints {"startX":1}; expected an array'],
+        [[{ startX: 1, startY: 2, endX: 3 }], 'Invalid bendpoints[0] {"startX":1,"startY":2,"endX":3}; expected an array'],
+        [[{ startX: 1.5, startY: 2, endX: 3, endY: 4 }], 'Invalid bendpoints[0]'],
+        [[{ startX: 1, startY: 2, endX: 3, endY: 4, x: 0 }], 'Invalid bendpoints[0]'],
+        [[null], 'Invalid bendpoints[0] null'],
+      ] as const) {
+        expect(() =>
+          archimate.updateConnectionStyle(viewId, connectionId, { lineColor: '#000000', bendpoints: bendpoints as unknown as [] })
+        ).toThrow(message);
+      }
+      expect(connection(connectionId).lineColor).toBeUndefined();
+      expect(connection(connectionId).bendpoints).toBeUndefined();
     });
 
     it('finds a connection that starts on another connection', async () => {

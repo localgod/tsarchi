@@ -1,3 +1,5 @@
+import type { ViewBendpoint } from './View.mjs';
+
 /**
  * Appearance settings of a diagram child, as Archi offers them in its Properties view. A setting left out is not
  * changed; `null` removes it, so Archi's default applies again. A value equal to Archi's default is not written to the
@@ -76,4 +78,11 @@ export interface ConnectionStyle {
   nameVisible?: boolean | null;
   /** Label expression drawn instead of the name. */
   labelExpression?: string | null;
+  /**
+   * The points the line bends at, from source to target, in the form Archi writes them: each is an offset in whole
+   * pixels from the centre of the source (`startX`, `startY`) and from the centre of the target (`endX`, `endY`).
+   * `setConnectionRoute` and `getConnectionRoute` work with absolute points on the view instead. The list replaces
+   * every bendpoint; `null` or an empty list removes them, so the line runs straight.
+   */
+  bendpoints?: ViewBendpoint[] | null;
 }

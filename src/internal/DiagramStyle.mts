@@ -1,6 +1,7 @@
 import type { Child } from '../interfaces/Child.mjs';
 import type { ConnectionStyle, DiagramObjectStyle } from '../interfaces/DiagramStyle.mjs';
 import type { SourceConnection } from '../interfaces/SourceConnection.mjs';
+import type { ViewBendpoint } from '../interfaces/View.mjs';
 import {
   ConnectionTextPosition,
   DiagramObjectFigure,
@@ -32,6 +33,8 @@ interface Setting {
   readonly appliesTo?: (target: { archimateRelationship?: string }) => boolean;
   /** Text after "is a <type>; " when the setting is refused, instead of naming the types. */
   readonly refusal?: string;
+  /** The value to store for a checked value, or undefined to remove the setting; the value itself when left out. */
+  readonly store?: (value: unknown) => unknown;
 }
 
 const describe = (value: unknown) => JSON.stringify(value);
@@ -58,6 +61,27 @@ const byte = (name: string, value: unknown) => {
   if (!Number.isInteger(value) || (value as number) < 0 || (value as number) > 255) {
     throw new Error(`Invalid ${name} ${describe(value)}; expected a whole number from 0 to 255.`);
   }
+};
+
+const bendpointKeys = ['startX', 'startY', 'endX', 'endY'] as const;
+
+const bendpoints = (name: string, value: unknown) => {
+  const expected = `expected an array of { startX, startY, endX, endY } with whole numbers`;
+  if (!Array.isArray(value)) throw new Error(`Invalid ${name} ${describe(value)}; ${expected}.`);
+  value.forEach((point: unknown, i) => {
+    const valid =
+      typeof point === 'object' &&
+      point !== null &&
+      Object.keys(point).every(key => (bendpointKeys as readonly string[]).includes(key)) &&
+      bendpointKeys.every(key => Number.isSafeInteger((point as Record<string, unknown>)[key]));
+    if (!valid) throw new Error(`Invalid ${name}[${i}] ${describe(point)}; ${expected}.`);
+  });
+};
+
+/** A copy of the bendpoints, so later changes to the caller's array do not reach the model; none removes them. */
+const copyBendpoints = (value: unknown) => {
+  const list = value as ViewBendpoint[];
+  return list.length > 0 ? list.map(({ startX, startY, endX, endY }) => ({ startX, startY, endX, endY })) : undefined;
 };
 
 const code =
@@ -116,6 +140,7 @@ const connectionSettings: Readonly<Record<keyof ConnectionStyle, Setting>> = {
   textRelativePosition: { check: code(TextRelativePosition), default: TextRelativePosition.Center },
   nameVisible: { check: flag, default: true },
   labelExpression: { check: anyText, default: '' },
+  bendpoints: { check: bendpoints, store: copyBendpoints },
 };
 
 function applyStyle(
@@ -141,8 +166,10 @@ function applyStyle(
 
   const record = target as Record<string, unknown>;
   for (const [name, value] of entries) {
-    if (value === null || value === settings[name].default) delete record[name];
-    else record[name] = value;
+    const setting = settings[name];
+    const stored = value === null ? undefined : setting.store ? setting.store(value) : value;
+    if (stored === undefined || stored === setting.default) delete record[name];
+    else record[name] = stored;
   }
   if (entries.some(([name]) => features.some(([property]) => property === name))) {
     const written = writeFeatures(target, target.features, features);

@@ -11,6 +11,7 @@ import type { View, ViewConnection, ViewDiagramObject, ViewGroup, ViewReference 
 import type { SourceConnection } from './interfaces/SourceConnection.mjs';
 import type { Bounds } from './interfaces/Bounds.mjs';
 import type { ConnectionStyle, DiagramObjectStyle } from './interfaces/DiagramStyle.mjs';
+import type { Point } from './interfaces/Point.mjs';
 import type { DrawioOptions } from './interfaces/DrawioOptions.mjs';
 import type { DeleteImpact } from './interfaces/DeleteImpact.mjs';
 import type { RelationshipIssue } from './interfaces/RelationshipIssue.mjs';
@@ -21,6 +22,7 @@ import { Parser } from './internal/Parser.mjs';
 import { parseArchimateXml, buildArchimateXml } from './internal/Xml.mjs';
 import { Serializer } from './internal/Serializer.mjs';
 import { serializeDrawio } from './internal/DrawioSerializer.mjs';
+import { ViewGeometry } from './internal/ViewGeometry.mjs';
 import { ViewManager } from './internal/ViewManager.mjs';
 import { ModelIndex, relationshipsByEndpoint, viewChildIds } from './internal/ModelIndex.mjs';
 import { removeFromNestedFolders } from './internal/NestedFolders.mjs';
@@ -1482,11 +1484,53 @@ export class Archimate {
    * Changes the appearance of a view connection at any depth, including one that starts on another connection. A
    * setting left out is not changed and `null` removes it, so Archi's default applies again; a value equal to Archi's
    * default is not written. `lineStyle` is refused on a connection that shows a relationship, which Archi draws in the
-   * relationship's notation. Every setting is checked before any is applied. Returns false when the view or the
+   * relationship's notation. `bendpoints` replaces the line's bendpoints, in the relative form Archi writes (see
+   * `ConnectionStyle`); `null` or an empty list removes them. Every setting is checked before any is applied. Returns false when the view or the
    * connection is not found.
    */
   public updateConnectionStyle(viewId: string, connectionId: string, style: ConnectionStyle): boolean {
     return this.viewManager.updateConnectionStyle(viewId, connectionId, style);
+  }
+
+  /**
+   * Returns where a view connection bends, as absolute points on the view from source to target in whole pixels,
+   * worked out from the bendpoints Archi stores the way Archi draws them; empty for a straight line. The line's ends are not included:
+   * Archi draws them where the line meets its source and target. For a connection that ends on another connection,
+   * the points are close to, but not always exactly where, Archi draws them: Archi measures from the middle of that
+   * connection's drawn figure, label included, and the midpoint of its line is used instead. Returns null when the
+   * view or the connection is not found, or an end of the connection is not on the view.
+   */
+  public getConnectionRoute(viewId: string, connectionId: string): Point[] | null {
+    const geometry = this.viewGeometry(viewId);
+    const connection = geometry?.connection(connectionId);
+    const points = connection && geometry!.bendpointPositions(connection);
+    return points?.map(point => ({ x: Math.round(point.x), y: Math.round(point.y) })) ?? null;
+  }
+
+  /**
+   * Makes a view connection bend at these absolute points on the view, from source to target, storing them as
+   * bendpoints in the form Archi writes (see `ConnectionStyle.bendpoints`), so Archi draws them there. Points are
+   * rounded to whole pixels, as Archi stores them. An empty list removes the bendpoints, so the line runs straight.
+   * The stored offsets are measured from both ends, so moving either end moves the bendpoints with it: set the route
+   * again after moving them. See `getConnectionRoute` for a connection that ends on another connection. Returns false
+   * when the view or the connection is not found, or an end of the connection is not on the view; throws when a point
+   * is not two finite numbers, changing nothing.
+   */
+  public setConnectionRoute(viewId: string, connectionId: string, points: readonly Point[]): boolean {
+    points.forEach((point, i) => {
+      if (typeof point !== 'object' || point === null || !Number.isFinite(point.x) || !Number.isFinite(point.y)) {
+        throw new Error(`Invalid point ${i} ${JSON.stringify(point)}; expected { x, y } with finite numbers.`);
+      }
+    });
+    const geometry = this.viewGeometry(viewId);
+    const connection = geometry?.connection(connectionId);
+    const bendpoints = connection && geometry!.toBendpoints(connection, points);
+    return bendpoints !== undefined && this.viewManager.updateConnectionStyle(viewId, connectionId, { bendpoints });
+  }
+
+  private viewGeometry(viewId: string): ViewGeometry | undefined {
+    const view = this.viewManager.getView(viewId);
+    return view ? new ViewGeometry(view, id => this.index.element(id)?.element) : undefined;
   }
 
   /**

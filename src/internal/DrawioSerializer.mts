@@ -2,13 +2,11 @@ import type { Element } from '../interfaces/Element.mjs';
 import type { View, ViewConnection } from '../interfaces/View.mjs';
 import type { ViewChild } from '../interfaces/ViewChild.mjs';
 import type { DrawioOptions } from '../interfaces/DrawioOptions.mjs';
+import type { Point } from '../interfaces/Point.mjs';
 import { AccessType, TextAlignment, TextPosition } from '../constants/archi-codes.mjs';
+import { type Box, type ConceptLookup, defaultSize, ViewGeometry } from './ViewGeometry.mjs';
 
-/** Looks up an element, relationship or view of the model by id. */
-export type ConceptLookup = (id: string) => Element | undefined;
-
-type Point = { x: number; y: number };
-type Box = Point & { width: number; height: number };
+export type { ConceptLookup } from './ViewGeometry.mjs';
 
 /** Archi's fill per element type group, used where a diagram object stores none. */
 const layerFills: ReadonlyArray<[string, readonly string[]]> = [
@@ -177,19 +175,6 @@ function relationshipStyle(relationship: Element | undefined): string {
   }
 }
 
-/** Archi's default size of a diagram object that stores none (`-1`). */
-function defaultSize(child: ViewChild, concept: Element | undefined): [number, number] {
-  if (concept?.type === 'Junction') return [15, 15];
-  switch (child.type) {
-    case 'Group':
-      return [400, 140];
-    case 'Note':
-      return [185, 80];
-    default:
-      return [120, 55];
-  }
-}
-
 const horizontal: Readonly<Record<number, string>> = {
   [TextAlignment.Left]: 'left',
   [TextAlignment.Center]: 'center',
@@ -250,11 +235,7 @@ interface Cell {
 class DrawioWriter {
   private readonly cells: Cell[] = [];
   private readonly edges: Cell[] = [];
-  /** Absolute bounds of each diagram child. */
-  private readonly boxes = new Map<string, Box>();
-  private readonly connections = new Map<string, ViewConnection>();
-  /** Midpoints of connections that other connections end on. */
-  private readonly midpoints = new Map<string, Point>();
+  private readonly geometry: ViewGeometry;
 
   constructor(
     private readonly view: View,
@@ -262,11 +243,13 @@ class DrawioWriter {
     private readonly options: DrawioOptions,
     private readonly rootId: string,
     private readonly layerId: string
-  ) {}
+  ) {
+    this.geometry = new ViewGeometry(view, lookup);
+  }
 
   write(): string {
-    for (const child of this.view.children) this.addChild(child, this.layerId, { x: 0, y: 0 });
-    for (const connection of this.connections.values()) this.addConnection(connection);
+    for (const child of this.view.children) this.addChild(child, this.layerId);
+    for (const connection of this.geometry.connections) this.addConnection(connection);
 
     const lines = [
       `<mxfile host="tsarchi" type="device">`,
@@ -284,7 +267,7 @@ class DrawioWriter {
     return lines.join('\n') + '\n';
   }
 
-  private addChild(child: ViewChild, parent: string, origin: Point): void {
+  private addChild(child: ViewChild, parent: string): void {
     const concept = child.archimateElement ? this.lookup(child.archimateElement) : undefined;
     const [defaultWidth, defaultHeight] = defaultSize(child, concept);
     const box: Box = {
@@ -293,16 +276,9 @@ class DrawioWriter {
       width: child.bounds.width > 0 ? child.bounds.width : defaultWidth,
       height: child.bounds.height > 0 ? child.bounds.height : defaultHeight,
     };
-    this.boxes.set(child.id, { ...box, x: origin.x + box.x, y: origin.y + box.y });
     this.cells.push({ id: child.id, parent, value: htmlLabel(this.label(child, concept)), style: this.vertexStyle(child, concept), box });
 
-    for (const connection of child.sourceConnections) this.collectConnection(connection);
-    for (const nested of child.children) this.addChild(nested, child.id, { x: origin.x + box.x, y: origin.y + box.y });
-  }
-
-  private collectConnection(connection: ViewConnection): void {
-    this.connections.set(connection.id, connection);
-    for (const nested of connection.sourceConnections) this.collectConnection(nested);
+    for (const nested of child.children) this.addChild(nested, child.id);
   }
 
   private label(child: ViewChild, concept: Element | undefined): string {
@@ -387,28 +363,7 @@ class DrawioWriter {
 
   private bendpoints(connection: ViewConnection): Point[] {
     if (!connection.bendpoints?.length) return [];
-    const source = this.centre(connection.source);
-    const target = this.centre(connection.target);
-    if (!source || !target) return [];
-    return bendpointPositions(connection, source, target).map(p => ({ x: round(p.x), y: round(p.y) }));
-  }
-
-  /** The centre of a diagram child, or the midpoint of a connection's line when a connection ends on another. */
-  private centre(id: string, visiting = new Set<string>()): Point | undefined {
-    const box = this.boxes.get(id);
-    if (box) return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-    const cached = this.midpoints.get(id);
-    if (cached) return cached;
-    const connection = this.connections.get(id);
-    if (!connection || visiting.has(id)) return undefined;
-    visiting.add(id);
-    const source = this.centre(connection.source, visiting);
-    const target = this.centre(connection.target, visiting);
-    if (!source || !target) return undefined;
-    const points = [source, ...bendpointPositions(connection, source, target), target];
-    const midpoint = polylineMidpoint(points);
-    this.midpoints.set(id, midpoint);
-    return midpoint;
+    return (this.geometry.bendpointPositions(connection) ?? []).map(p => ({ x: round(p.x), y: round(p.y) }));
   }
 
   private cellXml(cell: Cell): string {
@@ -429,31 +384,6 @@ class DrawioWriter {
     const { x, y, width, height } = cell.box!;
     return `<mxCell ${attributes.join(' ')}><mxGeometry x="${x}" y="${y}" width="${width}" height="${height}" as="geometry"/></mxCell>`;
   }
-}
-
-/** Archi stores bendpoint `i` of `n` as offsets from both ends' centres, weighted `(i + 1) / (n + 1)` to the target. */
-function bendpointPositions(connection: ViewConnection, source: Point, target: Point): Point[] {
-  const list = connection.bendpoints ?? [];
-  return list.map((b, i) => {
-    const weight = (i + 1) / (list.length + 1);
-    return {
-      x: (1 - weight) * (source.x + b.startX) + weight * (target.x + b.endX),
-      y: (1 - weight) * (source.y + b.startY) + weight * (target.y + b.endY),
-    };
-  });
-}
-
-function polylineMidpoint(points: Point[]): Point {
-  const lengths = points.slice(1).map((p, i) => Math.hypot(p.x - points[i].x, p.y - points[i].y));
-  let remaining = lengths.reduce((sum, length) => sum + length, 0) / 2;
-  for (let i = 0; i < lengths.length; i++) {
-    if (remaining <= lengths[i] && lengths[i] > 0) {
-      const t = remaining / lengths[i];
-      return { x: points[i].x + t * (points[i + 1].x - points[i].x), y: points[i].y + t * (points[i + 1].y - points[i].y) };
-    }
-    remaining -= lengths[i];
-  }
-  return points[0];
 }
 
 /**

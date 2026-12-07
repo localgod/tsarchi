@@ -126,8 +126,8 @@ describe('toDrawio', () => {
 
   it('places bendpoints at their absolute position, as Archi computes them from both centres', () => {
     const result = cells(fixture('roundtrip/connection-to-connection.archimate').toDrawio('id-c2c-view'));
-    // Clerk's centre is (100, 67.5), Cashier's (340, 67.5); one bendpoint is weighted 1/2.
-    expect(points(result.get('id-assignment-connection'))).toEqual([[220, 87.5]]);
+    // Clerk's centre is (100, 67), Cashier's (340, 67), in whole pixels as Archi draws them; one bendpoint is weighted 1/2.
+    expect(points(result.get('id-assignment-connection'))).toEqual([[220, 87]]);
   });
 
   it('connects connections that end on other connections', () => {

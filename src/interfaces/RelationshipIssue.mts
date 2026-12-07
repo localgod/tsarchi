@@ -13,6 +13,7 @@ export type RelationshipIssueCode =
       | 'relationship-endpoint-not-allowed'
       | 'relationship-type-not-allowed'
       | 'junction-relationship-type-mismatch'
+      | 'view-connection-relationship-mismatch'
       | 'duplicate-id'
     >
   | 'unknown-access-type';

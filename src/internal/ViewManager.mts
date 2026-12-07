@@ -201,7 +201,7 @@ export class ViewManager {
       if (!relationship) {
         throw new Error(`Relationship with ID ${relationshipId} not found in model`);
       }
-      // The connection's ends must show the relationship's ends, as Archi's model checker requires.
+      // The connection's ends must show the relationship's ends, as Archi requires.
       if (sourceObject.archimateElement !== relationship.source) {
         throw new Error(
           `Source object ${sourceObjectId} does not show the source ${relationship.source} of relationship ${relationshipId}`

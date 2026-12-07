@@ -7,8 +7,8 @@ const bounds = { x: 24, y: 24, width: 120, height: 55 };
 const fixture = 'tests/fixtures/roundtrip/connection-to-connection.archimate';
 
 /**
- * Archi's model checker (`checkDiagramModelArchimateConnection` in ModelChecker.java) rejects a view connection whose
- * source or target shows a concept other than the relationship's source or target.
+ * Archi won't open a model with a view connection whose source or target shows a concept other than the relationship's
+ * source or target.
  */
 describe('a view connection shows a relationship between the concepts at its ends', () => {
   function model() {

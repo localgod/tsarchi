@@ -1979,7 +1979,7 @@ export class Archimate {
       });
     }
 
-    // As in Archi's model checker, an end that shows a concept must show the relationship's end. Notes, groups and
+    // As in Archi, an end that shows a concept must show the relationship's end. Notes, groups and
     // plain connections show none and are not checked.
     const relationship = connection.archimateRelationship ? concepts.get(connection.archimateRelationship) : undefined;
     if (!relationship || !relationshipIds.has(relationship.id)) return;

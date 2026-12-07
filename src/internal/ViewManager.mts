@@ -197,10 +197,20 @@ export class ViewManager {
     }
 
     if (relationshipId) {
-      // Verify the relationship exists in the model
       const relationship = this.findElementById(relationshipId);
       if (!relationship) {
         throw new Error(`Relationship with ID ${relationshipId} not found in model`);
+      }
+      // The connection's ends must show the relationship's ends, as Archi's model checker requires.
+      if (sourceObject.archimateElement !== relationship.source) {
+        throw new Error(
+          `Source object ${sourceObjectId} does not show the source ${relationship.source} of relationship ${relationshipId}`
+        );
+      }
+      if (targetObject.archimateElement !== relationship.target) {
+        throw new Error(
+          `Target object ${targetObjectId} does not show the target ${relationship.target} of relationship ${relationshipId}`
+        );
       }
     }
 

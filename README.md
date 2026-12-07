@@ -276,6 +276,16 @@ if (issue?.code === "junction-relationship-type-mismatch") {
 }
 ```
 
+To change the type of elements or relationships, use `changeType`; `updateElement` with a new `type` does the same for one. It fixes what the new type breaks, as Archi does: a relationship the relationships matrix no longer allows between its ends becomes an Association, specializations (`profiles`) of another type are removed, and diagram objects lose their alternate figure. Ids are kept. A relationship's new type must be allowed between its ends, or it throws with the message of `checkRelationship`. `changeTypeImpact` works out what would change without changing the model:
+
+```typescript
+const impact = model.changeTypeImpact([elementId], "ApplicationComponent");
+if (impact.associations.length > 0) {
+  // Ask the user before turning these relationships into Associations
+}
+model.changeType([elementId], "ApplicationComponent");
+```
+
 To delete many elements or relationships, pass them to `deleteElements` in one call. It removes the same as `deleteElement` for each id, including attached relationships and the diagram objects and connections that show them, but goes through the model and its views once instead of once per id. It returns the ids it found:
 
 ```typescript

@@ -35,6 +35,13 @@ export interface ViewDiagramObject extends ViewChild {
   archimateElement: string;
 }
 
+/** A view reference: a figure that shows another view, by its name, and opens it in Archi. */
+export interface ViewReference extends ViewChild {
+  type: 'DiagramModelReference';
+  /** Id of the view it shows. */
+  model: string;
+}
+
 /**
  * A view connection as `getView()` and `listViews()` return it: every field of the stored `SourceConnection`, with
  * the connections drawn onto it and its target connections as arrays.

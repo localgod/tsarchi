@@ -1,4 +1,4 @@
-import type { View, ViewGroup, ViewDiagramObject, ViewConnection } from '../interfaces/View.mjs';
+import type { View, ViewGroup, ViewDiagramObject, ViewConnection, ViewReference } from '../interfaces/View.mjs';
 import type { Element } from '../interfaces/Element.mjs';
 import type { Child } from '../interfaces/Child.mjs';
 import type { SourceConnection } from '../interfaces/SourceConnection.mjs';
@@ -166,6 +166,35 @@ export class ViewManager {
     insertChild(owner, group, position);
     this.index.addId(group.id);
     return toViewChild(group) as ViewGroup;
+  }
+
+  /**
+   * Adds a reference to another view, `targetViewId`, to a view of any kind, or into `options.parentId`: any container
+   * in the view (a group, an ArchiMate diagram object, a sketch sticky or a canvas block), as Archi allows, with
+   * `bounds` relative to it, at `options.index` among the parent's children (default: the end) and with `options.id`
+   * (default: a generated id). Returns null when the view is not found; throws when the target view is not found or is
+   * the view itself, which Archi does not allow, the parent is not found or cannot hold it, or the id, index or a
+   * setting is invalid.
+   */
+  addViewReference(
+    viewId: string,
+    targetViewId: string,
+    bounds: Bounds,
+    options?: DiagramObjectStyle & NewChildOptions
+  ): ViewReference | null {
+    const viewElement = this.findView(viewId);
+    if (!viewElement) return null;
+    if (targetViewId === viewElement.id) throw new Error(`View ${viewId} cannot reference itself`);
+    if (!this.findView(targetViewId)) throw new Error(`View with ID ${targetViewId} not found in model`);
+
+    const { parentId, id, index, ...style } = options ?? {};
+    const owner = this.ownerFor(viewElement, parentId, containerTypes);
+    const position = insertPosition(owner, index);
+    const reference: Child = { id: this.newId(id), type: 'DiagramModelReference', model: targetViewId, bounds: { ...bounds } };
+    applyDiagramObjectStyle(reference, style);
+    insertChild(owner, reference, position);
+    this.index.addId(reference.id);
+    return toViewChild(reference) as ViewReference;
   }
 
   /**
@@ -414,15 +443,16 @@ export class ViewManager {
   }
 
   /**
-   * Where a new group or ArchiMate diagram object goes: the view, or the group or ArchiMate diagram object `parentId`,
-   * the containers Archi lets hold them (its `GroupEditPart` and `ArchimateElementEditPart` accept any diagram object).
+   * Where a new diagram child goes: the view, or the child `parentId` when it is one of `types`. By default these are
+   * the group and the ArchiMate diagram object, the containers Archi lets hold a group or an ArchiMate diagram object.
    * Throws when there is no such parent in the view.
    */
-  private ownerFor(viewElement: Element, parentId: string | undefined): Element | Child {
+  private ownerFor(viewElement: Element, parentId: string | undefined, types = archimateContainerTypes): Element | Child {
     if (parentId === undefined) return viewElement;
     const parent = this.findChild(this.childrenOf(viewElement), parentId);
-    if (!parent || !archimateContainerTypes.has(parent.type)) {
-      throw new Error(`Group or diagram object with ID ${parentId} not found in view`);
+    if (!parent || !types.has(parent.type)) {
+      const noun = types === archimateContainerTypes ? 'Group or diagram object' : 'Container';
+      throw new Error(`${noun} with ID ${parentId} not found in view`);
     }
     return parent;
   }

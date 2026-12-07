@@ -53,6 +53,18 @@ function insertChild(owner: Element | Child, child: Child, position: number): vo
   (owner.child ??= []).splice(position, 0, child);
 }
 
+/** The style with the text left-aligned unless it sets `textAlignment`, as for a group or note Archi creates. */
+function leftAlignedUnlessGiven(style: DiagramObjectStyle): DiagramObjectStyle {
+  return { ...style, textAlignment: style.textAlignment === undefined ? TextAlignment.Left : style.textAlignment };
+}
+
+/** Throws when the view is not an ArchiMate view, the only kind Archi offers notes and legends on. */
+function assertArchimateView(viewElement: Element, what: 'notes' | 'legends'): void {
+  if (viewElement.type !== 'ArchimateDiagramModel') {
+    throw new Error(`View ${viewElement.id} is a ${viewElement.type}; Archi has ${what} only on ArchiMate views`);
+  }
+}
+
 /**
  * Creates, reads and edits views. Views are stored in the shape they have in the file (`Child`, with nested `child`,
  * `sourceConnection` and space-separated `targetConnections`), whether they were loaded or built here. The methods
@@ -120,12 +132,7 @@ export class ViewManager {
       .map(el => this.elementToView(el));
   }
 
-  /**
-   * Adds a diagram object for a model element to a view, or into `options.parentId`: a group or an ArchiMate diagram
-   * object in the view, at any depth, with `bounds` relative to it, at `options.index` among the parent's children
-   * (default: the end) and with `options.id` (default: a generated id). Returns null when the view is not found; throws
-   * when the element or the parent is not found, the parent cannot hold it, or the id or index is invalid.
-   */
+  /** `Archimate.addDiagramObject`, where it is documented. */
   addDiagramObject(
     viewId: string,
     elementId: string,
@@ -136,22 +143,18 @@ export class ViewManager {
     if (!viewElement) return null;
 
     const { parentId, id, index, ...style } = options ?? {};
-    const owner = this.ownerFor(viewElement, parentId);
-    const position = insertPosition(owner, index);
-    const diagramObject = this.newDiagramObject(this.newId(id), elementId, bounds, style);
-    insertChild(owner, diagramObject, position);
-    this.index.addId(diagramObject.id);
+    this.assertElement(elementId);
+    const diagramObject = this.placeChild(
+      viewElement,
+      { type: 'DiagramObject', archimateElement: elementId, bounds: { ...bounds } },
+      { parentId, id, index },
+      style
+    );
     this.index.shown(elementId, viewElement.id);
     return toViewChild(diagramObject) as ViewDiagramObject;
   }
 
-  /**
-   * Creates a group in a view, or inside `options.parentId`: a group or an ArchiMate diagram object in the view, at any
-   * depth, with `bounds` relative to it, as Archi allows, at `options.index` among the parent's children (default: the
-   * end) and with `options.id` (default: a generated id). Like a group Archi creates, its text is left-aligned unless
-   * `textAlignment` says otherwise. Returns null when the view is not found; throws when the parent is not found or
-   * cannot hold a group, or the id or index is invalid.
-   */
+  /** `Archimate.addGroup`, where it is documented. */
   addGroup(
     viewId: string,
     name: string,
@@ -162,58 +165,32 @@ export class ViewManager {
     if (!viewElement) return null;
 
     const { parentId, id, index, documentation, ...style } = options ?? {};
-    const owner = this.ownerFor(viewElement, parentId);
-    const position = insertPosition(owner, index);
-    const group: Child = {
-      id: this.newId(id),
-      type: 'Group',
-      name,
-      bounds: { ...bounds },
-      ...(documentation !== undefined && { documentation }),
-    };
-    applyDiagramObjectStyle(group, {
-      ...style,
-      textAlignment: style.textAlignment === undefined ? TextAlignment.Left : style.textAlignment,
-    });
-    insertChild(owner, group, position);
-    this.index.addId(group.id);
+    const group = this.placeChild(
+      viewElement,
+      { type: 'Group', name, bounds: { ...bounds }, ...(documentation !== undefined && { documentation }) },
+      { parentId, id, index },
+      leftAlignedUnlessGiven(style)
+    );
     return toViewChild(group) as ViewGroup;
   }
 
-  /**
-   * Creates a note with `content` (none when empty) in an ArchiMate view, the only kind of view Archi offers notes on, or
-   * inside `options.parentId`: a group or an ArchiMate diagram object in the view, at any depth, with `bounds` relative
-   * to it, at `options.index` among the parent's children (default: the end) and with `options.id` (default: a generated
-   * id). Like a note Archi creates, its text is left-aligned unless `textAlignment` says otherwise. Returns null when the
-   * view is not found; throws when the view is not an ArchiMate view, the parent is not found or cannot hold a note, or
-   * the id, index or a setting is invalid.
-   */
+  /** `Archimate.addNote`, where it is documented. */
   addNote(viewId: string, content: string, bounds: Bounds, options?: DiagramObjectStyle & NewChildOptions): ViewNote | null {
     const viewElement = this.findView(viewId);
     if (!viewElement) return null;
-    if (viewElement.type !== 'ArchimateDiagramModel') {
-      throw new Error(`View ${viewId} is a ${viewElement.type}; Archi has notes only on ArchiMate views`);
-    }
+    assertArchimateView(viewElement, 'notes');
 
     const { parentId, id, index, ...style } = options ?? {};
-    const owner = this.ownerFor(viewElement, parentId);
-    const position = insertPosition(owner, index);
-    const note: Child = { id: this.newId(id), type: 'Note', bounds: { ...bounds }, ...(content !== '' && { content }) };
-    applyDiagramObjectStyle(note, {
-      ...style,
-      textAlignment: style.textAlignment === undefined ? TextAlignment.Left : style.textAlignment,
-    });
-    insertChild(owner, note, position);
-    this.index.addId(note.id);
+    const note = this.placeChild(
+      viewElement,
+      { type: 'Note', bounds: { ...bounds }, ...(content !== '' && { content }) },
+      { parentId, id, index },
+      leftAlignedUnlessGiven(style)
+    );
     return toViewChild(note) as ViewNote;
   }
 
-  /**
-   * Creates a legend in an ArchiMate view, as a note named `options.name` (default "Legend") with the `legend` feature,
-   * placed as `addNote` places a note. The legend settings left out take Archi's defaults. Returns null when the view is
-   * not found; throws where `addNote` does, for an invalid legend setting, and for a setting of `DiagramObjectStyle`
-   * that Archi does not offer on a legend.
-   */
+  /** `Archimate.addLegend`, where it is documented. */
   addLegend(
     viewId: string,
     bounds: Bounds,
@@ -221,9 +198,7 @@ export class ViewManager {
   ): ViewNote | null {
     const viewElement = this.findView(viewId);
     if (!viewElement) return null;
-    if (viewElement.type !== 'ArchimateDiagramModel') {
-      throw new Error(`View ${viewId} is a ${viewElement.type}; Archi has legends only on ArchiMate views`);
-    }
+    assertArchimateView(viewElement, 'legends');
 
     const { parentId, id, index, name, ...settings } = options ?? {};
     const entries = Object.entries(settings);
@@ -233,35 +208,28 @@ export class ViewManager {
     if (refused) throw new Error(`A legend has no ${refused}: Archi draws its text itself`);
     checkLegendOptions(legend);
 
-    const owner = this.ownerFor(viewElement, parentId);
-    const position = insertPosition(owner, index);
-    const note: Child = {
-      id: this.newId(id),
-      type: 'Note',
-      name: name ?? 'Legend',
-      bounds: { ...bounds },
-      features: new Map([[legendFeature, writeLegendOptions(mergeLegendOptions(legendDefaults, legend))]]),
-    };
-    applyDiagramObjectStyle(note, { ...style, textAlignment: TextAlignment.Left });
-    insertChild(owner, note, position);
-    this.index.addId(note.id);
+    const note = this.placeChild(
+      viewElement,
+      {
+        type: 'Note',
+        name: name ?? 'Legend',
+        bounds: { ...bounds },
+        features: new Map([[legendFeature, writeLegendOptions(mergeLegendOptions(legendDefaults, legend))]]),
+      },
+      { parentId, id, index },
+      { ...style, textAlignment: TextAlignment.Left }
+    );
     return toViewChild(note) as ViewNote;
   }
 
-  /**
-   * The settings of a legend at any depth in a view, with Archi's defaults for those its `legend` feature leaves out.
-   * Returns null when the view or the object is not found, or the object is not a legend.
-   */
+  /** `Archimate.getLegendOptions`, where it is documented. */
   getLegendOptions(viewId: string, objectId: string): LegendOptions | null {
     const child = this.findInView(viewId, objectId);
     const value = child?.type === 'Note' ? child.features?.get(legendFeature) : undefined;
     return value === undefined ? null : readLegendOptions(value);
   }
 
-  /**
-   * Changes the settings of a legend at any depth in a view; the ones left out are not changed. Returns false when the
-   * view or the object is not found; throws when the object is not a legend or a setting is invalid.
-   */
+  /** `Archimate.setLegendOptions`, where it is documented. */
   setLegendOptions(viewId: string, objectId: string, options: Partial<LegendOptions>): boolean {
     const legend = this.findInView(viewId, objectId);
     if (!legend) return false;
@@ -278,14 +246,7 @@ export class ViewManager {
     return viewElement && this.findChild(this.childrenOf(viewElement), objectId);
   }
 
-  /**
-   * Adds a reference to another view, `targetViewId`, to a view of any kind, or into `options.parentId`: any container
-   * in the view (a group, an ArchiMate diagram object, a sketch sticky or a canvas block), as Archi allows, with
-   * `bounds` relative to it, at `options.index` among the parent's children (default: the end) and with `options.id`
-   * (default: a generated id). Returns null when the view is not found; throws when the target view is not found or is
-   * the view itself, which Archi does not allow, the parent is not found or cannot hold it, or the id, index or a
-   * setting is invalid.
-   */
+  /** `Archimate.addViewReference`, where it is documented. */
   addViewReference(
     viewId: string,
     targetViewId: string,
@@ -298,21 +259,17 @@ export class ViewManager {
     if (!this.findView(targetViewId)) throw new Error(`View with ID ${targetViewId} not found in model`);
 
     const { parentId, id, index, ...style } = options ?? {};
-    const owner = this.ownerFor(viewElement, parentId, containerTypes);
-    const position = insertPosition(owner, index);
-    const reference: Child = { id: this.newId(id), type: 'DiagramModelReference', model: targetViewId, bounds: { ...bounds } };
-    applyDiagramObjectStyle(reference, style);
-    insertChild(owner, reference, position);
-    this.index.addId(reference.id);
+    const reference = this.placeChild(
+      viewElement,
+      { type: 'DiagramModelReference', model: targetViewId, bounds: { ...bounds } },
+      { parentId, id, index },
+      style,
+      containerTypes
+    );
     return toViewChild(reference) as ViewReference;
   }
 
-  /**
-   * Creates a connection between two diagram objects in a view, or between an object and a connection (never two
-   * connections on an ArchiMate view, which Archi refuses). With a relationship it is an ArchiMate connection, which
-   * only an ArchiMate view can show. Without one it is the plain connection Archi draws between any objects: written
-   * without xsi:type on an ArchiMate or sketch view, and as a `canvas:CanvasModelConnection` on a canvas. Its id is `options.id`, or a generated one.
-   */
+  /** `Archimate.addConnection`, where it is documented. */
   addConnection(
     viewId: string,
     sourceObjectId: string,
@@ -338,11 +295,13 @@ export class ViewManager {
       throw new Error(`A connection cannot go from connection ${sourceObjectId} to connection ${targetObjectId} on an ArchiMate view`);
     }
 
-    if (relationshipId) {
-      const relationship = this.findElementById(relationshipId);
-      if (!relationship) {
-        throw new Error(`Relationship with ID ${relationshipId} not found in model`);
+    if (relationshipId !== undefined) {
+      const entry = this.index.element(relationshipId);
+      if (!entry) throw new Error(`Relationship with ID ${relationshipId} not found in model`);
+      if (entry.folderKey !== 'relations') {
+        throw new Error(`${relationshipId} is a ${entry.element.type}, not a relationship; a connection can only show a relationship`);
       }
+      const relationship = entry.element;
       // The connection's ends must show the relationship's ends, as Archi requires.
       if (source.concept !== relationship.source) {
         throw new Error(
@@ -375,9 +334,7 @@ export class ViewManager {
     return toViewConnection(connection);
   }
 
-  /**
-   * Changes the appearance and bounds of a diagram child of any kind. Every setting is checked before any is applied.
-   */
+  /** `Archimate.updateDiagramObjectStyle`, where it is documented. */
   updateDiagramObjectStyle(viewId: string, objectId: string, style: DiagramObjectStyle & { bounds?: Bounds }): boolean {
     const viewElement = this.findView(viewId);
     if (!viewElement) return false;
@@ -391,9 +348,7 @@ export class ViewManager {
     return true;
   }
 
-  /**
-   * Changes the appearance of a view connection at any depth. Every setting is checked before any is applied.
-   */
+  /** `Archimate.updateConnectionStyle`, where it is documented. */
   updateConnectionStyle(viewId: string, connectionId: string, style: ConnectionStyle): boolean {
     const viewElement = this.findView(viewId);
     if (!viewElement) return false;
@@ -405,12 +360,7 @@ export class ViewManager {
     return true;
   }
 
-  /**
-   * Removes a diagram child of any kind (diagram object, group, note, view reference, …) from a view, with the children
-   * nested in it and every connection to or from any of them. With `options.keepChildren`, its children are kept and
-   * moved to its parent instead (see `removeKeepingChildren`). Returns the ids of everything removed, empty when the view
-   * or the child is not found.
-   */
+  /** `Archimate.removeDiagramObject`, where it is documented. */
   removeDiagramObject(viewId: string, diagramObjectId: string, options?: { keepChildren?: boolean }): string[] {
     const viewElement = this.findView(viewId);
     if (!viewElement || !this.findChild(viewElement.child ?? [], diagramObjectId)) return [];
@@ -435,26 +385,27 @@ export class ViewManager {
     return [...removedIds];
   }
 
-  /**
-   * Removes several diagram children and connections from a view at once, removing the same as `removeDiagramObject`
-   * and `removeConnection` for each id, in one pass over the view instead of one per id. Ids not found are skipped.
-   * Returns the ids of everything removed, empty when the view or none of the ids is found.
-   */
+  /** `Archimate.removeFromView`, where it is documented. */
   removeFromView(viewId: string, ids: Iterable<string>, options?: { keepChildren?: boolean }): string[] {
     const viewElement = this.findView(viewId);
     if (!viewElement) return [];
 
     if (options?.keepChildren) {
-      // One id after another, in the order given, as Archi deletes a selection while keeping children: a container
-      // removed later in the list gets the children moved into it by an earlier one.
-      const removedIds: string[] = [];
+      // The children are moved out one id after another, in the order given, as Archi deletes a selection while keeping
+      // children: a container removed later in the list gets the children moved into it by an earlier one. Then one
+      // pass over the view removes them all with their connections.
+      const removedChildren = new Set<Child>();
+      const connectionIds = new Set<string>();
       for (const id of ids) {
-        const removed = this.findChild(viewElement.child, id)
-          ? this.removeKeepingChildren(viewElement, id)
-          : removeViewConnections(viewElement, connection => connection.id === id);
-        this.index.removeIds(removed);
-        removedIds.push(...removed);
+        const removed = this.moveOutChildren(viewElement, id);
+        if (removed) removedChildren.add(removed);
+        else connectionIds.add(id);
       }
+      const removedIds = [
+        ...(removedChildren.size > 0 ? removeViewChildren(viewElement, child => removedChildren.has(child)) : []),
+        ...(connectionIds.size > 0 ? removeViewConnections(viewElement, connection => connectionIds.has(connection.id)) : []),
+      ];
+      this.index.removeIds(removedIds);
       return removedIds;
     }
 
@@ -592,14 +543,26 @@ export class ViewManager {
    * child first.
    */
   private removeKeepingChildren(viewElement: Element, childId: string): Set<string> {
-    const { owner, index } = this.locateChild(viewElement, null, childId)!;
+    const removed = this.moveOutChildren(viewElement, childId)!;
+    return removeViewChildren(viewElement, child => child === removed);
+  }
+
+  /**
+   * Moves the children of the diagram child `childId` to the end of its parent's children, shifted so they stay where
+   * they were drawn, and returns the child, now without children, for the caller to remove. Null when the view has no
+   * such child.
+   */
+  private moveOutChildren(viewElement: Element, childId: string): Child | null {
+    const location = this.locateChild(viewElement, null, childId);
+    if (!location) return null;
+    const { owner, index } = location;
     const removed = owner.child![index];
     const { x, y } = removed.bounds;
     const children = removed.child ?? [];
     delete removed.child;
     for (const child of children) child.bounds = { ...child.bounds, x: child.bounds.x + x, y: child.bounds.y + y };
     owner.child!.push(...children);
-    return removeViewChildren(viewElement, child => child === removed);
+    return removed;
   }
 
   /**
@@ -671,19 +634,34 @@ export class ViewManager {
     return this.findConnection(children, connectionId) !== null;
   }
 
-  private newDiagramObject(id: string, elementId: string, bounds: Bounds, style: DiagramObjectStyle): Child {
-    // Verify the element exists in the model
-    if (!this.findElementById(elementId)) {
-      throw new Error(`Element with ID ${elementId} not found in model`);
+  /** Throws when the id is not an element of the model, which a diagram object can show. */
+  private assertElement(elementId: string): void {
+    const entry = this.index.element(elementId);
+    if (!entry) throw new Error(`Element with ID ${elementId} not found in model`);
+    if (entry.folderKey === 'relations' || entry.folderKey === 'diagrams') {
+      throw new Error(`${elementId} is a ${entry.element.type}, not an element; a diagram object can only show an element`);
     }
-    const diagramObject: Child = {
-      id,
-      type: 'DiagramObject',
-      archimateElement: elementId,
-      bounds: { ...bounds },
-    };
-    applyDiagramObjectStyle(diagramObject, style);
-    return diagramObject;
+  }
+
+  /**
+   * Adds a new diagram child to the view, or into `place.parentId` when it is one of `containers`, at `place.index`
+   * among its siblings and with the id `place.id` or a generated one, with the appearance settings of `style`. Every
+   * check runs before anything is changed. Returns the stored child.
+   */
+  private placeChild(
+    viewElement: Element,
+    child: Omit<Child, 'id'>,
+    place: NewChildOptions,
+    style: DiagramObjectStyle,
+    containers = archimateContainerTypes
+  ): Child {
+    const owner = this.ownerFor(viewElement, place.parentId, containers);
+    const position = insertPosition(owner, place.index);
+    const stored: Child = { id: this.newId(place.id), ...child };
+    applyDiagramObjectStyle(stored, style);
+    insertChild(owner, stored, position);
+    this.index.addId(stored.id);
+    return stored;
   }
 
   private elementToView(element: Element): View {
@@ -705,10 +683,6 @@ export class ViewManager {
     if (element.features !== undefined) view.features = new Map(element.features);
     if (element.unrecognized !== undefined) view.unrecognized = deepCopy(element.unrecognized);
     return view;
-  }
-
-  private findElementById(elementId: string): Element | null {
-    return this.index.element(elementId)?.element ?? null;
   }
 }
 

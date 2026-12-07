@@ -4,7 +4,7 @@ import type { ViewChild } from '../interfaces/ViewChild.mjs';
 import type { DrawioOptions } from '../interfaces/DrawioOptions.mjs';
 import type { Point } from '../interfaces/Point.mjs';
 import { AccessType, TextAlignment, TextPosition } from '../constants/archi-codes.mjs';
-import { type Box, type ConceptLookup, defaultSize, ViewGeometry } from './ViewGeometry.mjs';
+import { type Box, type ConceptLookup, drawnBox, ViewGeometry } from './ViewGeometry.mjs';
 
 export type { ConceptLookup } from './ViewGeometry.mjs';
 
@@ -244,7 +244,7 @@ class DrawioWriter {
     private readonly rootId: string,
     private readonly layerId: string
   ) {
-    this.geometry = new ViewGeometry(view, lookup);
+    this.geometry = new ViewGeometry(view.children, lookup);
   }
 
   write(): string {
@@ -269,13 +269,8 @@ class DrawioWriter {
 
   private addChild(child: ViewChild, parent: string): void {
     const concept = child.archimateElement ? this.lookup(child.archimateElement) : undefined;
-    const [defaultWidth, defaultHeight] = defaultSize(child, concept);
-    const box: Box = {
-      x: child.bounds.x,
-      y: child.bounds.y,
-      width: child.bounds.width > 0 ? child.bounds.width : defaultWidth,
-      height: child.bounds.height > 0 ? child.bounds.height : defaultHeight,
-    };
+    // Relative to the parent cell, as draw.io places nested cells
+    const box = drawnBox(child, { x: 0, y: 0 }, this.lookup);
     this.cells.push({ id: child.id, parent, value: htmlLabel(this.label(child, concept)), style: this.vertexStyle(child, concept), box });
 
     for (const nested of child.children) this.addChild(nested, child.id);

@@ -5,9 +5,6 @@ import { assertCode } from './Codes.mjs';
 /** The note feature that makes a note a legend. */
 export const legendFeature = 'legend';
 
-/** The default size of a legend in Archi. */
-export const legendDefaultSize = { width: 210, height: 320 } as const;
-
 /** Archi's settings for a new legend. */
 export const legendDefaults: Readonly<LegendOptions> = Object.freeze({
   elements: true,

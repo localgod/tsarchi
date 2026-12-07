@@ -242,25 +242,27 @@ export function allowedRelationshipTypes(sourceType: string, targetType: string)
   return (targets[concept(targetType)] || '').split('').map(key => relationshipMatrixKeys[key] as ArchimateRelationshipType);
 }
 
+/** The element types of `archimateModelTypes`, in its order: no relationships and no views. */
+const archimateElementTypesInOrder: readonly ArchimateElementType[] = archimateModelTypes.filter(
+  (type): type is ArchimateElementType =>
+    elementTypeToFolderKey.get(type) !== 'relations' && elementTypeToFolderKey.get(type) !== 'diagrams'
+);
+
 /** Element types every viewpoint allows in Archi, whether it lists them or not. */
 const typesInEveryViewpoint: ReadonlySet<string> = new Set(['Junction', 'Grouping']);
 
 /**
  * Element types a view with this viewpoint allows, as Archi's viewpoint definitions give them (see
  * internal/viewpoints.mts), in the order of `archimateModelTypes`. Junction and Grouping are allowed in every
- * viewpoint, and no viewpoint (empty) or one that lists no types (Layered) allows every element type, as in Archi; elements of other types are greyed
- * out in Archi but can stay on the view. Every viewpoint allows every relationship type. Returns null for a viewpoint
- * Archi does not have.
+ * viewpoint, and no viewpoint (empty) or one that lists no types (Layered) allows every element type, as in Archi;
+ * elements of other types are greyed out in Archi but can stay on the view. Every viewpoint allows every relationship
+ * type. Returns null for a viewpoint Archi does not have.
  */
 export function allowedElementTypesForViewpoint(viewpoint: string): ArchimateElementType[] | null {
-  const elementTypes = archimateModelTypes.filter(
-    (type): type is ArchimateElementType =>
-      elementTypeToFolderKey.get(type) !== 'relations' && elementTypeToFolderKey.get(type) !== 'diagrams'
-  );
-  if (viewpoint === '') return elementTypes;
+  if (viewpoint === '') return [...archimateElementTypesInOrder];
   if (!Object.prototype.hasOwnProperty.call(viewpointElementTypes, viewpoint)) return null;
   // A viewpoint that lists no element types, such as Layered, allows all of them.
-  if (viewpointElementTypes[viewpoint].length === 0) return elementTypes;
+  if (viewpointElementTypes[viewpoint].length === 0) return [...archimateElementTypesInOrder];
   const listed = new Set(viewpointElementTypes[viewpoint]);
-  return elementTypes.filter(type => listed.has(type) || typesInEveryViewpoint.has(type));
+  return archimateElementTypesInOrder.filter(type => listed.has(type) || typesInEveryViewpoint.has(type));
 }

@@ -64,6 +64,10 @@ export interface CsvExportOptions {
  * the elements file, elements and relationships sorted by type and then name, and the typed relationship and junction
  * fields as extra rows in the properties file. Views are not part of the format. Archi's "Excel compatible" option is
  * left out.
+ *
+ * Values are written as they are, as Archi writes them. A spreadsheet that opens the file reads a value starting with
+ * `=`, `+`, `-` or `@` as a formula, so if the files can come from untrusted models and are opened in a spreadsheet,
+ * prefix such values (for example with `'`) here. Archi would then import the prefix as part of the value.
  */
 export function exportCsv(model: Archimate, options: CsvExportOptions = {}): CsvFiles {
   const text = (value: string | undefined) => {

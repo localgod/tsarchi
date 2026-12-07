@@ -33,7 +33,7 @@ export interface DiagramObjectStyle {
   textPosition?: number | null;
   /** Border, one of `GroupBorderType` for a group or `NoteBorderType` for a note. Groups and notes only. */
   borderType?: number | null;
-  /** Border colour. Images and canvas blocks, stickies and images only. */
+  /** Border colour. Images, and canvas images, stickies and blocks only. */
   borderColor?: string | null;
   /** Path of an image in the model's archive, such as `images/abc.png`. Not on sketch actors. */
   imagePath?: string | null;

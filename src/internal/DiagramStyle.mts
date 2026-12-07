@@ -128,6 +128,7 @@ const connectionSettings: Readonly<Record<keyof ConnectionStyle, Setting>> = {
   lineColor: { check: colour },
   lineWidth: { check: code(LineWidth), default: LineWidth.Normal },
   lineStyle: {
+    // The flags of ConnectionLineStyle add up to 255, so every whole number from 0 to 255 is a combination of them.
     check: byte,
     default: 0,
     appliesTo: connection => connection.archimateRelationship === undefined,
@@ -152,7 +153,8 @@ function applyStyle(
 ): void {
   const entries = Object.entries(style).filter(([, value]) => value !== undefined);
   for (const [name, value] of entries) {
-    const setting = settings[name];
+    // Own keys only, so names such as `constructor` or `__proto__` are unknown settings too.
+    const setting = Object.prototype.hasOwnProperty.call(settings, name) ? settings[name] : undefined;
     if (!setting) throw new Error(`Unknown style setting ${describe(name)}.`);
     if (setting.types && !setting.types.has(target.type)) {
       const reason = setting.refusal ?? `${name} applies only to ${[...setting.types].join(', ')}`;

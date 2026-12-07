@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { Archimate } from '../src/Archimate.mjs';
+import { ArchimateType } from '../src/constants/archimate-mappings.mjs';
 import { archimateToSchema } from '../src/internal/SchemaAccess.mjs';
 import type { ViewChild } from '../src/interfaces/ViewChild.mjs';
 import { collectById, loadFile } from './helpers.mjs';
@@ -372,5 +373,28 @@ describe('removing a diagram object but keeping its children', () => {
     expect(absolutePositions(v.archimate, v.viewId).get(v.db)).toEqual(before.get(v.db));
     expect(view.children.flatMap(child => child.sourceConnections)).toEqual([]);
     expect(v.archimate.validateModel()).toEqual([]);
+  });
+});
+
+describe('removeFromView with keepChildren', () => {
+  it('removes nested containers in order, keeping their children where they were drawn', () => {
+    const archimate = new Archimate();
+    archimate.upsertElement({ id: 'actor', name: 'Actor', type: ArchimateType.BusinessActor });
+    const viewId = archimate.createView('View').id;
+    const outer = archimate.addGroup(viewId, 'Outer', { x: 10, y: 10, width: 400, height: 300 })!.id;
+    const inner = archimate.addGroup(viewId, 'Inner', { x: 20, y: 20, width: 300, height: 200 }, { parentId: outer })!.id;
+    const shape = archimate.addDiagramObject(viewId, 'actor', { x: 5, y: 5, width: 120, height: 55 }, { parentId: inner })!.id;
+    const note = archimate.addNote(viewId, 'Note', { x: 500, y: 10, width: 185, height: 80 })!.id;
+    const toInner = archimate.addConnection(viewId, note, inner)!.id;
+    const toShape = archimate.addConnection(viewId, note, shape)!.id;
+
+    const removed = archimate.removeFromView(viewId, [outer, inner], { keepChildren: true });
+
+    expect(new Set(removed)).toEqual(new Set([outer, inner, toInner]));
+    const children = archimate.getView(viewId)!.children;
+    expect(children.map(child => child.id)).toEqual([note, shape]);
+    expect(children[1].bounds).toEqual({ x: 35, y: 35, width: 120, height: 55 });
+    expect(children[0].sourceConnections.map(connection => connection.id)).toEqual([toShape]);
+    expect(archimate.validateModel().filter(issue => issue.severity === 'error')).toEqual([]);
   });
 });

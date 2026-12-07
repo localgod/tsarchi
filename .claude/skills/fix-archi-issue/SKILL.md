@@ -23,7 +23,7 @@ description: End-to-end workflow for fixing a tsarchi GitHub issue about Archi c
 
 ## 3. Fix
 
-- For format questions, use `verify-archi-format`. Quote the ecore/Java source instead of guessing.
+- For format or behaviour questions, use `verify-archi-format`: check Archi's source and real files instead of guessing, and write up what Archi does, not how its code does it.
 - For attributes, elements and types, use `add-archi-attribute`.
 - For crashes in mappers, the usual cause is fast-xml-parser's single-object-vs-array or a missing optional attribute (`xsi:type`). Fix the type (`T | T[]`, `?`) as well as the code, so the compiler finds the other call sites.
 - Keep `Model`'s public shape stable if you can. If a public type must change, put it under a `⚠️ Type change` heading in the PR and under **Changed** in the CHANGELOG.
@@ -52,7 +52,7 @@ npm run roundtrip:diff
   <what failed, with the exact error or lost data>
 
   ## Changes
-  <bullets; name the source used to verify the format>
+  <bullets; say what Archi does that the change matches, and name the real Archi file that shows it, if any>
 
   ## Round-trip results
   | Fixture | Before | After | Remaining |

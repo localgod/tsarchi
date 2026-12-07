@@ -54,7 +54,8 @@ import {
 import { assertCode, assertOptionalCode } from './internal/Codes.mjs';
 import { copyProperties } from './internal/PropertyMapper.mjs';
 import type { Property } from './interfaces/Property.mjs';
-import type { ArchimateModelType, ArchimateRelationshipType } from './constants/archimate-mappings.mjs';
+import type { ArchimateElementType, ArchimateModelType, ArchimateRelationshipType } from './constants/archimate-mappings.mjs';
+import type { TypeChangeImpact } from './interfaces/TypeChangeImpact.mjs';
 
 /**
  * Codes for models Archi opens and saves, but that break a naming convention or an ArchiMate rule
@@ -73,6 +74,26 @@ type PendingIssue = Omit<ValidationIssue, 'severity'>;
 
 /** Relationship types the relationships matrix has rules for. */
 const matrixRelationshipTypes: ReadonlySet<string> = new Set(Object.values(relationshipMatrixKeys));
+
+/** Relationship fields only one relationship type has, with that type. A type change drops them from the others. */
+const relationshipTypeFields = [
+  ['accessType', 'AccessRelationship'],
+  ['strength', 'InfluenceRelationship'],
+  ['directed', 'AssociationRelationship'],
+] as const satisfies readonly (readonly [keyof Element, ArchimateRelationshipType])[];
+
+/** What a type change changes, worked out before anything is changed. */
+interface TypeChangePlan {
+  type: ArchimateModelType;
+  /** The stored concepts whose type changes, in model order. */
+  concepts: Element[];
+  /** The stored relationships that become Associations, in model order. */
+  associations: Element[];
+  /** The profile ids removed, by concept id, in model order. */
+  profiles: Map<string, string[]>;
+  /** The diagram objects whose figure is reset, by view, in model order. */
+  figures: Map<Element, Child[]>;
+}
 
 /**
  * A deep copy of a stored element, relationship or view, much faster than `deepCopy` on large models. Most values are
@@ -279,10 +300,13 @@ export class Archimate {
   /**
    * Updates an element by ID.
    *
-   * If the type changes, the element is moved to the appropriate folder.
-   * Relationship source/target and IDs are preserved unless explicitly patched. A new source or target throws when a
-   * view connection showing the relationship would then end on an object that shows another concept; use
-   * `reverseRelationship` to swap them.
+   * If the type of an element or relationship changes, it changes as `changeType` changes it: the element is moved to
+   * the appropriate folder, and what the new type breaks is fixed as Archi does. A `profiles`, `accessType`, `strength`
+   * or `directed` given in the patch is kept as given.
+   * Relationship source/target and IDs are preserved unless explicitly patched. A new type, source or target for a
+   * relationship throws, without changing the model, when `checkRelationship` rejects the result: when the type is not
+   * allowed between its ends, or a view connection showing the relationship would end on an object that shows another
+   * concept (use `reverseRelationship` to swap source and target).
    * A key set to undefined removes that field (`name` becomes empty; `id` and `type` are kept); keys left out are unchanged.
    * `properties` replaces the whole list; build it with `setProperty` and the other property helpers to change one key.
    * Returns a copy of the updated element.
@@ -298,15 +322,24 @@ export class Archimate {
     if (!nextFolderKey) {
       throw new Error(`Unknown element type "${nextType}".`);
     }
-
-    if (location.folderKey === 'relations') {
-      const { source, target } = location.element;
-      const issue = this.connectionEndsIssue(elementId, patch.source ?? source!, patch.target ?? target!);
-      if (issue) throw new Error(issue.message);
+    const changesType = nextType !== location.element.type && location.folderKey !== 'diagrams';
+    if (changesType) {
+      const issue = Archimate.typeChangeIssue(location.element, location.folderKey, nextType);
+      if (issue) throw new Error(issue);
     }
 
     const changesIds = Archimate.patchChangesIds(location.element, patch);
     const updatedElement = this.mergeElementPatch(location.element, patch, true);
+
+    if (location.folderKey === 'relations') {
+      const { type, source, target } = location.element;
+      // A relationship loaded from a file that breaks the rules can still be renamed or documented.
+      if (updatedElement.type !== type || updatedElement.source !== source || updatedElement.target !== target) {
+        const issue = this.checkRelationship(updatedElement as Relationship);
+        if (issue) throw new Error(issue.message);
+      }
+    }
+    const plan = changesType ? this.planTypeChange([location.element], nextType, false) : undefined;
 
     if (nextFolderKey === location.folderKey) {
       location.folder.elements![location.index] = updatedElement;
@@ -319,8 +352,194 @@ export class Archimate {
     }
     if (changesIds) this.index.clear();
     else this.index.replaced(location.folderKey, nextFolderKey, updatedElement);
+    if (plan) this.applyTypeChange(plan, new Set(Object.keys(patch)));
 
     return copyElement(updatedElement);
+  }
+
+  /**
+   * Changes the type of elements or relationships, all to the same type, keeping their ids, and fixes what the new type
+   * breaks, as Archi does when it changes a concept's type:
+   * - an element moves to the folder of its new type, unless it is already in it;
+   * - a relationship attached to a changed concept that the relationships matrix no longer allows between its ends
+   *   becomes an Association. The ends are checked with their new types, so a relationship between two changed concepts
+   *   is checked once both have changed;
+   * - specializations (`profiles`) whose `conceptType` is not the new type are removed, from the changed concepts and
+   *   from the relationships that become Associations;
+   * - a relationship drops what its new type does not have: `accessType` (Access), `strength` (Influence) and
+   *   `directed` (Association);
+   * - a diagram object of a changed element loses its alternate figure (`figure`), since each type has its own figures.
+   *
+   * Use `changeTypeImpact` to see what would change first. Ids not found, and concepts that already have the type, are
+   * skipped. Throws, without changing the model, when the type is not an element or relationship type, or is Junction;
+   * when an id is a view, a Junction, or a relationship given an element type (or the other way round); and when a
+   * relationship's new type is not allowed between its ends, as `checkRelationship` reports it. Returns copies of the
+   * changed concepts, in model order.
+   */
+  public changeType(ids: Iterable<string>, type: ArchimateElementType | ArchimateRelationshipType): Element[] {
+    const plan = this.planTypeChange(this.typeChangeConcepts(ids, type), type, true);
+    return this.applyTypeChange(plan).map(copyElement);
+  }
+
+  /**
+   * Works out what `changeType` would change, without changing the model, for example to show it to a user first.
+   * Throws when `changeType` would.
+   */
+  public changeTypeImpact(ids: Iterable<string>, type: ArchimateElementType | ArchimateRelationshipType): TypeChangeImpact {
+    const plan = this.planTypeChange(this.typeChangeConcepts(ids, type), type, true);
+    return {
+      concepts: plan.concepts.map(concept => concept.id),
+      associations: plan.associations.map(relationship => relationship.id),
+      profiles: Array.from(plan.profiles, ([id, profiles]) => ({ id, profiles })),
+      figures: Array.from(plan.figures, ([view, children]) => ({ viewId: view.id, ids: children.map(child => child.id) })),
+    };
+  }
+
+  /**
+   * Why an element or relationship cannot change to this type, or null when it can. Archi does not change the type of
+   * a Junction, or any concept into one, and keeps elements and relationships apart.
+   */
+  private static typeChangeIssue(element: Element, folderKey: FolderKey, type: string): string | null {
+    if (folderKey === 'diagrams') return `"${element.id}" is a view: only elements and relationships change type.`;
+    if (element.type === 'Junction') return `Junction "${element.id}" cannot change its type.`;
+    if (type === 'Junction') return `Element "${element.id}" cannot become a Junction.`;
+    const isRelationship = folderKey === 'relations';
+    if (isRelationship !== (elementTypeToFolderKey.get(type as ArchimateModelType) === 'relations')) {
+      return `${isRelationship ? 'Relationship' : 'Element'} "${element.id}" cannot change to ${type}: elements and relationships cannot change into each other.`;
+    }
+    return null;
+  }
+
+  /** The stored concepts `changeType` changes, in model order. */
+  private typeChangeConcepts(ids: Iterable<string>, type: string): Element[] {
+    const folderKey = elementTypeToFolderKey.get(type as ArchimateModelType);
+    if (!folderKey || folderKey === 'diagrams') throw new Error(`Unknown element or relationship type "${type}".`);
+    const concepts = new Set<Element>();
+    for (const id of ids) {
+      const entry = this.index.element(id);
+      if (!entry || entry.element.type === type) continue;
+      const issue = Archimate.typeChangeIssue(entry.element, entry.folderKey, type);
+      if (issue) throw new Error(issue);
+      concepts.add(entry.element);
+    }
+    return this.inModelOrder(concepts);
+  }
+
+  /**
+   * What changing these stored concepts to `type` changes. With `checkRelationships`, a relationship whose new type is
+   * not allowed between its ends throws; the other relationships changed at the same time are seen with the new type.
+   */
+  private planTypeChange(concepts: Element[], type: ArchimateModelType, checkRelationships: boolean): TypeChangePlan {
+    const changed = new Set(concepts.map(concept => concept.id));
+    const lookup = (id: string): Element | undefined => {
+      const element = this.index.element(id)?.element;
+      return element && changed.has(id) ? { ...element, type } : element;
+    };
+    const relationshipsOf = (id: string): Relationship[] =>
+      this.index
+        .relationshipsOf(id)
+        .map(relationship => (changed.has(relationship.id) ? ({ ...relationship, type } as Relationship) : relationship));
+
+    if (checkRelationships) {
+      for (const concept of concepts) {
+        if (elementTypeToFolderKey.get(concept.type) !== 'relations') continue;
+        const source = this.findRelationshipEndpoint(concept.source!);
+        const target = this.findRelationshipEndpoint(concept.target!);
+        if (!source || !target) {
+          throw new Error(`Relationship "${concept.id}" cannot change its type: its ${source ? 'target' : 'source'} is not in the model.`);
+        }
+        const issue = this.relationshipTypeIssue({ id: concept.id, type }, lookup(source.id)!, lookup(target.id)!, lookup, relationshipsOf);
+        if (issue) throw new Error(issue.message);
+      }
+    }
+
+    const associations = new Set<Element>();
+    for (const concept of concepts) {
+      for (const relationship of this.index.relationshipsOf(concept.id)) {
+        if (changed.has(relationship.id) || !matrixRelationshipTypes.has(relationship.type)) continue;
+        const source = lookup(relationship.source);
+        const target = lookup(relationship.target);
+        const allowed = source && target ? allowedRelationshipTypes(source.type, target.type) : null;
+        if (allowed && !allowed.includes(relationship.type)) associations.add(relationship);
+      }
+    }
+
+    const profileTypes = new Map((this.content.profiles ?? []).map(profile => [profile.id, profile.conceptType]));
+    const profiles = new Map<string, string[]>();
+    const sortedAssociations = this.inModelOrder(associations);
+    const associationIds = new Set(sortedAssociations.map(relationship => relationship.id));
+    for (const concept of this.inModelOrder(new Set([...concepts, ...associations]))) {
+      const newType = associationIds.has(concept.id) ? 'AssociationRelationship' : type;
+      const removed = (concept.profiles ?? []).filter(id => {
+        const conceptType = profileTypes.get(id);
+        return conceptType !== undefined && conceptType !== newType;
+      });
+      if (removed.length > 0) profiles.set(concept.id, removed);
+    }
+
+    const elementIds = new Set(concepts.filter(concept => elementTypeToFolderKey.get(concept.type) !== 'relations').map(c => c.id));
+    const figures = new Map<Element, Child[]>();
+    for (const view of elementIds.size > 0 ? this.inModelOrder(new Set(this.viewsShowing(elementIds))) : []) {
+      const found: Child[] = [];
+      const visit = (children: Child[]): void => {
+        for (const child of children) {
+          if (child.type === 'DiagramObject' && child.figure !== undefined && elementIds.has(child.archimateElement!)) found.push(child);
+          visit(child.child ?? []);
+        }
+      };
+      visit(view.child ?? []);
+      if (found.length > 0) figures.set(view, found);
+    }
+    return { type, concepts, associations: sortedAssociations, profiles, figures };
+  }
+
+  /**
+   * Applies a planned type change. Fields named in `keep` (those an `updateElement` patch sets) are left as they are.
+   * Returns the stored changed concepts.
+   */
+  private applyTypeChange(plan: TypeChangePlan, keep: ReadonlySet<string> = new Set()): Element[] {
+    const changed = plan.concepts.map(concept => this.setStoredType(concept.id, plan.type, plan.profiles.get(concept.id), keep));
+    for (const relationship of plan.associations) {
+      this.setStoredType(relationship.id, 'AssociationRelationship', plan.profiles.get(relationship.id), new Set());
+    }
+    for (const children of plan.figures.values()) for (const child of children) delete child.figure;
+    return changed;
+  }
+
+  /**
+   * Gives a stored concept its new type, moving it to the type's folder when it is not in it, and removes the profiles
+   * and the relationship fields the type does not have.
+   */
+  private setStoredType(id: string, type: ArchimateModelType, profiles: string[] | undefined, keep: ReadonlySet<string>): Element {
+    const location = this.findElementLocationById(id)!;
+    const element = location.element;
+    if (profiles && !keep.has('profiles')) {
+      const kept = (element.profiles ?? []).filter(profileId => !profiles.includes(profileId));
+      if (kept.length > 0) element.profiles = kept;
+      else delete element.profiles;
+    }
+    if (location.folderKey === 'relations') {
+      for (const [field, owner] of relationshipTypeFields) if (owner !== type && !keep.has(field)) delete element[field];
+    }
+    element.type = type;
+    const folderKey = elementTypeToFolderKey.get(type)!;
+    if (folderKey !== location.folderKey) {
+      location.folder.elements!.splice(location.index, 1);
+      removeFromNestedFolders(location.folder.folders || [], new Set([id]));
+      const nextFolder = this.model[folderKey];
+      if (!nextFolder.elements) nextFolder.elements = [];
+      nextFolder.elements.push(element);
+    }
+    this.index.replaced(location.folderKey, folderKey, element);
+    return element;
+  }
+
+  /** The elements, relationships and views in the set, in model order. */
+  private inModelOrder(elements: ReadonlySet<Element>): Element[] {
+    if (elements.size === 0) return [];
+    return (Object.keys(this.model) as FolderKey[]).flatMap(folderKey =>
+      (this.model[folderKey].elements || []).filter(element => elements.has(element))
+    );
   }
 
   /**

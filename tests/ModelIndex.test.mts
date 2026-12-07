@@ -96,6 +96,8 @@ describe('the lookups behind hasId, getElement and findRelationshipsForElement',
     ['updateElement (name)', archimate => archimate.updateElement('app-a', { name: 'A2' })],
     ['updateElement (type moves it to another folder)', archimate => archimate.updateElement('app-a', { type: 'BusinessActor' })],
     ['updateElement (relationship target)', archimate => archimate.updateElement('back', { target: 'node' })],
+    ['changeType (elements, a relationship becomes an Association)', archimate => archimate.changeType(['app-a', 'node'], 'BusinessActor')],
+    ['changeType (relationship)', archimate => archimate.changeType(['flow', 'back'], 'TriggeringRelationship')],
     [
       'updateElement (view children)',
       (archimate, viewId) =>

@@ -15,6 +15,7 @@ export type ValidationIssueCode =
   | 'view-connection-missing-relationship'
   | 'view-connection-missing-source'
   | 'view-connection-missing-target'
+  | 'view-connection-relationship-mismatch'
   | 'view-target-connection-missing-source';
 
 /**

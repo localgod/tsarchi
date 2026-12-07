@@ -103,6 +103,10 @@ type ViewValidationIds = {
   /** Diagram objects and connections in the view, which connections can start or end on. */
   endpointIds: Set<string>;
   connectionIds: Set<string>;
+  /** The concept each diagram object or connection in the view shows, by its id. */
+  shownConcepts: Map<string, string>;
+  /** Elements and relationships of the model, by id. */
+  concepts: Map<string, Element>;
 };
 
 export class Archimate {
@@ -780,7 +784,7 @@ export class Archimate {
     }
 
     this.validateRelationships(endpoints, issues);
-    this.validateViews(modelElementIds, relationshipIds, seenIds, issues);
+    this.validateViews(modelElementIds, relationshipIds, endpoints, seenIds, issues);
 
     return issues.map(issue => ({
       ...issue,
@@ -1142,7 +1146,8 @@ export class Archimate {
    * Without one it is a plain connection, as Archi draws between notes, groups and other objects: written without
    * xsi:type on an ArchiMate or sketch view (`type` `Connection` with `implicitType`), and as a `CanvasModelConnection`
    * on a canvas. Its id is `options.id`, or a generated one. Returns null when the view is not found; throws when either
-   * object or the relationship is not found, the id is empty or already used in the model, or a setting is invalid.
+   * object or the relationship is not found, when the source and target objects do not show the relationship's source
+   * and target, when the id is empty or already used in the model, or when a setting is invalid.
    */
   public addConnection(
     viewId: string,
@@ -1837,6 +1842,7 @@ export class Archimate {
   private validateViews(
     modelElementIds: Set<string>,
     relationshipIds: Set<string>,
+    concepts: Map<string, Element>,
     seenIds: Map<string, string>,
     issues: PendingIssue[]
   ): void {
@@ -1849,42 +1855,50 @@ export class Archimate {
       const children = viewElement.child ?? [];
       const childIds = new Set<string>();
       const connectionIds = new Set<string>();
+      const shownConcepts = new Map<string, string>();
 
-      this.collectViewIds(children, viewPath, childIds, connectionIds, seenIds, issues);
+      this.collectViewIds(children, viewPath, { childIds, connectionIds, shownConcepts }, seenIds, issues);
       // Connections can start or end on other connections, e.g. a relationship drawn onto a relationship.
       const endpointIds = new Set([...childIds, ...connectionIds]);
-      this.validateViewChildren(children, viewPath, { modelElementIds, relationshipIds, viewIds, endpointIds, connectionIds }, issues);
+      this.validateViewChildren(
+        children,
+        viewPath,
+        { modelElementIds, relationshipIds, viewIds, endpointIds, connectionIds, shownConcepts, concepts },
+        issues
+      );
     }
   }
 
   private collectViewIds(
     children: Child[],
     path: string,
-    childIds: Set<string>,
-    connectionIds: Set<string>,
+    collected: { childIds: Set<string>; connectionIds: Set<string>; shownConcepts: Map<string, string> },
     seenIds: Map<string, string>,
     issues: PendingIssue[]
   ): void {
+    const { childIds, connectionIds, shownConcepts } = collected;
     for (const [index, child] of children.entries()) {
       const childPath = `${path}.children[${index}]`;
       if (child.id) {
         childIds.add(child.id);
         this.recordId(child.id, childPath, seenIds, issues);
+        if (child.archimateElement) shownConcepts.set(child.id, child.archimateElement);
       }
 
       for (const connection of allSourceConnections(child)) {
         if (connection.id) {
           connectionIds.add(connection.id);
           this.recordId(connection.id, `${childPath}.sourceConnections`, seenIds, issues);
+          if (connection.archimateRelationship) shownConcepts.set(connection.id, connection.archimateRelationship);
         }
       }
 
-      this.collectViewIds(child.child ?? [], childPath, childIds, connectionIds, seenIds, issues);
+      this.collectViewIds(child.child ?? [], childPath, collected, seenIds, issues);
     }
   }
 
   private validateViewChildren(children: Child[], path: string, ids: ViewValidationIds, issues: PendingIssue[]): void {
-    const { modelElementIds, relationshipIds, viewIds, endpointIds, connectionIds } = ids;
+    const { modelElementIds, viewIds, connectionIds } = ids;
     for (const [index, child] of children.entries()) {
       const childPath = `${path}.children[${index}]`;
 
@@ -1907,7 +1921,7 @@ export class Archimate {
       }
 
       for (const connection of allSourceConnections(child)) {
-        this.validateViewConnection(connection, childPath, relationshipIds, endpointIds, issues);
+        this.validateViewConnection(connection, childPath, ids, issues);
         this.validateTargetConnections(connection, 'View connection', childPath, connectionIds, issues);
       }
 
@@ -1936,13 +1950,8 @@ export class Archimate {
     }
   }
 
-  private validateViewConnection(
-    connection: SourceConnection,
-    path: string,
-    relationshipIds: Set<string>,
-    endpointIds: Set<string>,
-    issues: PendingIssue[]
-  ): void {
+  private validateViewConnection(connection: SourceConnection, path: string, ids: ViewValidationIds, issues: PendingIssue[]): void {
+    const { relationshipIds, endpointIds, shownConcepts, concepts } = ids;
     if (connection.archimateRelationship && !relationshipIds.has(connection.archimateRelationship)) {
       issues.push({
         code: 'view-connection-missing-relationship',
@@ -1968,6 +1977,23 @@ export class Archimate {
         path,
         id: connection.id,
       });
+    }
+
+    // As in Archi, an end that shows a concept must show the relationship's end. Notes, groups and
+    // plain connections show none and are not checked.
+    const relationship = connection.archimateRelationship ? concepts.get(connection.archimateRelationship) : undefined;
+    if (!relationship || !relationshipIds.has(relationship.id)) return;
+    for (const end of ['source', 'target'] as const) {
+      const objectId = connection[end];
+      const shown = objectId ? shownConcepts.get(objectId) : undefined;
+      if (shown !== undefined && shown !== relationship[end]) {
+        issues.push({
+          code: 'view-connection-relationship-mismatch',
+          message: `View connection "${connection.id}" shows relationship "${relationship.id}", but its ${end} "${objectId}" shows "${shown}" instead of the relationship's ${end} "${relationship[end]}".`,
+          path,
+          id: connection.id,
+        });
+      }
     }
   }
 }

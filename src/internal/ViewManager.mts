@@ -1,4 +1,4 @@
-import type { View, ViewGroup, ViewDiagramObject, ViewConnection, ViewReference } from '../interfaces/View.mjs';
+import type { View, ViewGroup, ViewDiagramObject, ViewConnection, ViewNote, ViewReference } from '../interfaces/View.mjs';
 import type { Element } from '../interfaces/Element.mjs';
 import type { Child } from '../interfaces/Child.mjs';
 import type { SourceConnection } from '../interfaces/SourceConnection.mjs';
@@ -9,7 +9,7 @@ import { removeFromNestedFolders } from './NestedFolders.mjs';
 import { deepCopy } from './Copy.mjs';
 import { ModelIndex, viewChildIds } from './ModelIndex.mjs';
 import { assertOptionalCode } from './Codes.mjs';
-import { Viewpoint } from '../constants/archi-codes.mjs';
+import { TextAlignment, Viewpoint } from '../constants/archi-codes.mjs';
 import type { ConnectionStyle, DiagramObjectStyle } from '../interfaces/DiagramStyle.mjs';
 import { applyConnectionStyle, applyDiagramObjectStyle } from './DiagramStyle.mjs';
 import { toViewChild, toViewConnection } from './ViewChildMapper.mjs';
@@ -166,6 +166,34 @@ export class ViewManager {
     insertChild(owner, group, position);
     this.index.addId(group.id);
     return toViewChild(group) as ViewGroup;
+  }
+
+  /**
+   * Creates a note with `content` (none when empty) in an ArchiMate view, the only kind of view Archi offers notes on, or
+   * inside `options.parentId`: a group or an ArchiMate diagram object in the view, at any depth, with `bounds` relative
+   * to it, at `options.index` among the parent's children (default: the end) and with `options.id` (default: a generated
+   * id). Like a note Archi creates, its text is left-aligned unless `textAlignment` says otherwise. Returns null when the
+   * view is not found; throws when the view is not an ArchiMate view, the parent is not found or cannot hold a note, or
+   * the id, index or a setting is invalid.
+   */
+  addNote(viewId: string, content: string, bounds: Bounds, options?: DiagramObjectStyle & NewChildOptions): ViewNote | null {
+    const viewElement = this.findView(viewId);
+    if (!viewElement) return null;
+    if (viewElement.type !== 'ArchimateDiagramModel') {
+      throw new Error(`View ${viewId} is a ${viewElement.type}; Archi has notes only on ArchiMate views`);
+    }
+
+    const { parentId, id, index, ...style } = options ?? {};
+    const owner = this.ownerFor(viewElement, parentId);
+    const position = insertPosition(owner, index);
+    const note: Child = { id: this.newId(id), type: 'Note', bounds: { ...bounds }, ...(content !== '' && { content }) };
+    applyDiagramObjectStyle(note, {
+      ...style,
+      textAlignment: style.textAlignment === undefined ? TextAlignment.Left : style.textAlignment,
+    });
+    insertChild(owner, note, position);
+    this.index.addId(note.id);
+    return toViewChild(note) as ViewNote;
   }
 
   /**

@@ -35,6 +35,11 @@ export interface ViewDiagramObject extends ViewChild {
   archimateElement: string;
 }
 
+/** A note: text drawn in a box on an ArchiMate view, which can be connected to other objects. */
+export interface ViewNote extends ViewChild {
+  type: 'Note';
+}
+
 /** A view reference: a figure that shows another view, by its name, and opens it in Archi. */
 export interface ViewReference extends ViewChild {
   type: 'DiagramModelReference';

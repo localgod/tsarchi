@@ -329,14 +329,17 @@ export class ViewManager {
 
   /**
    * Removes a diagram child of any kind (diagram object, group, note, view reference, …) from a view, with the children
-   * nested in it and every connection to or from any of them. Returns the ids of everything removed, empty when the view
+   * nested in it and every connection to or from any of them. With `options.keepChildren`, its children are kept and
+   * moved to its parent instead (see `removeKeepingChildren`). Returns the ids of everything removed, empty when the view
    * or the child is not found.
    */
-  removeDiagramObject(viewId: string, diagramObjectId: string): string[] {
+  removeDiagramObject(viewId: string, diagramObjectId: string, options?: { keepChildren?: boolean }): string[] {
     const viewElement = this.findView(viewId);
     if (!viewElement || !this.findChild(viewElement.child ?? [], diagramObjectId)) return [];
 
-    const removedIds = removeViewChildren(viewElement, child => child.id === diagramObjectId);
+    const removedIds = options?.keepChildren
+      ? this.removeKeepingChildren(viewElement, diagramObjectId)
+      : removeViewChildren(viewElement, child => child.id === diagramObjectId);
     this.index.removeIds(removedIds);
     return [...removedIds];
   }
@@ -359,9 +362,23 @@ export class ViewManager {
    * and `removeConnection` for each id, in one pass over the view instead of one per id. Ids not found are skipped.
    * Returns the ids of everything removed, empty when the view or none of the ids is found.
    */
-  removeFromView(viewId: string, ids: Iterable<string>): string[] {
+  removeFromView(viewId: string, ids: Iterable<string>, options?: { keepChildren?: boolean }): string[] {
     const viewElement = this.findView(viewId);
     if (!viewElement) return [];
+
+    if (options?.keepChildren) {
+      // One id after another, in the order given, as Archi deletes a selection while keeping children: a container
+      // removed later in the list gets the children moved into it by an earlier one.
+      const removedIds: string[] = [];
+      for (const id of ids) {
+        const removed = this.findChild(viewElement.child, id)
+          ? this.removeKeepingChildren(viewElement, id)
+          : removeViewConnections(viewElement, connection => connection.id === id);
+        this.index.removeIds(removed);
+        removedIds.push(...removed);
+      }
+      return removedIds;
+    }
 
     const idSet = new Set(ids);
     const removedIds = [
@@ -487,6 +504,24 @@ export class ViewManager {
       throw new Error(`${noun} with ID ${parentId} not found in view`);
     }
     return parent;
+  }
+
+  /**
+   * Removes the diagram child `childId` but not its children, as Archi's "Delete from View (keep children)" does: they
+   * move to the end of its parent's children (the view for a top-level child), in their order, with their position
+   * shifted by the removed child's, so they stay where they were drawn. They keep their own children and connections;
+   * only the removed child's connections, and those attached to them, go. Returns the ids of everything removed, the
+   * child first.
+   */
+  private removeKeepingChildren(viewElement: Element, childId: string): Set<string> {
+    const { owner, index } = this.locateChild(viewElement, null, childId)!;
+    const removed = owner.child![index];
+    const { x, y } = removed.bounds;
+    const children = removed.child ?? [];
+    delete removed.child;
+    for (const child of children) child.bounds = { ...child.bounds, x: child.bounds.x + x, y: child.bounds.y + y };
+    owner.child!.push(...children);
+    return removeViewChildren(viewElement, child => child === removed);
   }
 
   /**

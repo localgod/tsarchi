@@ -663,6 +663,11 @@ model.removeConnection("view-id", "connection-id");
 // It removes the same as the two methods above for each id, in one pass over the view.
 model.removeFromView("view-id", ["object-id", "connection-id"]);
 
+// Like Archi's "Delete from View (keep children)": remove a group or other container but keep what is nested in it.
+// Its children move to its parent (or the view), where they were drawn, with their own connections; only the
+// container's connections go. removeFromView takes the same option, and removes the ids one after another.
+model.removeDiagramObject("view-id", "group-id", { keepChildren: true });
+
 // Move a diagram object (or a group, note, …) to another parent in the same view: into a group, an element's
 // diagram object, a sketch sticky or a canvas block, or onto the view with null. Bounds are relative to the new parent.
 // It goes last among the parent's children (on top) unless given an index, and keeps its id, nested objects and connections.

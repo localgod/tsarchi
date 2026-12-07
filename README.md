@@ -599,6 +599,13 @@ console.log(`Found ${allViews.length} views`);
 // List only ArchiMate views
 const archimateViews = model.listViews({ type: ArchimateType.ArchimateDiagramModel });
 
+// The views that show an element or relationship, in model order,
+// each with the ids of the diagram objects or connections that show it, also nested ones and more than one per view.
+// Empty for an unknown id, a view, or a concept on no view.
+for (const { viewId, ids } of model.findViewsForConcept("element-id")) {
+  console.log(`${model.getView(viewId)!.name}: ${ids.length} shape(s)`);
+}
+
 // Get specific view. Nested objects are in `children`, connections in `sourceConnections`
 // and connection ids ending on an object in `targetConnections`. The view is a copy:
 // change it through the methods below.

@@ -609,6 +609,35 @@ export class Archimate {
   }
 
   /**
+   * The views that show an element or relationship, and in each the diagram objects or view connections that show it:
+   * every view showing it once, in model order, with the ids in file order (a diagram object, then the connections
+   * starting on it, then the objects nested in it). An element can be shown more than once in a view, also nested in
+   * other objects. Returns an empty list for an id not in the model, for a view, and for a concept no view shows.
+   */
+  public findViewsForConcept(id: string): { viewId: string; ids: string[] }[] {
+    const candidates = new Set(this.viewsShowing([id]));
+    const found: { viewId: string; ids: string[] }[] = [];
+    if (candidates.size === 0) return found;
+    const visit = (children: Child[], ids: string[]): void => {
+      for (const child of children) {
+        if (child.archimateElement === id) ids.push(child.id);
+        for (const connection of allSourceConnections(child)) {
+          if (connection.archimateRelationship === id) ids.push(connection.id);
+        }
+        visit(child.child ?? [], ids);
+      }
+    };
+    for (const view of this.model.diagrams.elements || []) {
+      if (!candidates.has(view)) continue;
+      const ids: string[] = [];
+      visit(view.child ?? [], ids);
+      // The index can list a view that no longer shows the concept.
+      if (ids.length > 0) found.push({ viewId: view.id, ids });
+    }
+    return found;
+  }
+
+  /**
    * Works out what `deleteFolder` would remove, without changing the model: the folder and its subfolders, the
    * elements, relationships or views placed in them, and everything removed along with those. Returns null when there
    * is no folder with that id; throws when it is a top-level folder, as `deleteFolder` does.

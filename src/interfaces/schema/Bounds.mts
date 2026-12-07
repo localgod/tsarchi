@@ -1,5 +1,5 @@
 /**
- * `<bounds>` of a diagram object. Archi omits `x`/`y` when 0 and `width`/`height` when -1 (the EMF defaults).
+ * `<bounds>` of a diagram object. Archi omits `x`/`y` when 0 and `width`/`height` when -1, its defaults.
  */
 export interface Bounds {
   '@_x'?: string;

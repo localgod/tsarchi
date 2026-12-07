@@ -90,7 +90,7 @@ export class Serializer {
   }
 
   private createSchemaModel(modelMetadata: ModelAttributes, xmlMetadata: XmlMetadata, folders: SchemaFolder[]): ArchimateSchema {
-    // Archi's Nameable.name defaults to "", and EMF does not write default values.
+    // Archi does not write an empty name.
     const { '@_name': name, ...attributes } = modelMetadata;
     return {
       '?xml': xmlMetadata,
@@ -172,7 +172,7 @@ export class Serializer {
   private serializeElement(el: Element): SchemaElement {
     const element: SchemaElement = {
       ...(el.type ? { '@_xsi:type': toXsiType(el.type) } : {}),
-      // Archi's Nameable.name defaults to "", and EMF does not write default values.
+      // Archi does not write an empty name.
       ...(el.name ? { '@_name': el.name } : {}),
       '@_id': el.id,
     };

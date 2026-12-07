@@ -140,7 +140,7 @@ export interface ChildSnapshot {
 export interface ConnectionSnapshot {
   id?: string;
   type: string;
-  /** True when the file leaves out xsi:type, as Archi does for a plain connection that shows no relationship (a DiagramModelConnection). */
+  /** True when the file leaves out xsi:type, as Archi does for a plain connection that shows no relationship. */
   implicitType?: true;
   source?: string;
   target?: string;

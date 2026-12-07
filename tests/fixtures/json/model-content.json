@@ -4,7 +4,7 @@
     "id": "id-content-model",
     "name": "model content",
     "version": "5.0.0",
-    "purpose": "Model-level content from archimate.ecore.",
+    "purpose": "Model-level content Archi writes.",
     "properties": [
       {
         "key": "Owner",

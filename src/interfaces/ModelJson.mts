@@ -174,7 +174,7 @@ export interface DiagramChildJson {
 export interface ConnectionJson {
   id: string;
   type: string;
-  /** True when the file leaves out xsi:type, as Archi does for a plain connection that shows no relationship (a DiagramModelConnection). */
+  /** True when the file leaves out xsi:type, as Archi does for a plain connection that shows no relationship. */
   implicitType?: true;
   /** The diagram child or connection it starts on, which also holds it in the file. */
   source: string;

@@ -11,7 +11,7 @@ export interface Folder {
   documentation?: string;
   /** The `<property>` entries in file order. A key may appear more than once, as Archi allows. */
   properties?: Property[];
-  /** `<feature>` entries (Archi's `IFeatures`), in file order. */
+  /** `<feature>` entries, in file order. */
   features?: Map<string, string>;
   elementIds?: string[];
   folders?: Folder[];

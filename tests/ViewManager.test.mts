@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vite-plus/test';
 import { Archimate } from '../src/Archimate.mjs';
-import { DiagramObjectFigure } from '../src/constants/archi-codes.mjs';
+import { DiagramObjectFigure, TextAlignment } from '../src/constants/archi-codes.mjs';
 import type { Element } from '../src/interfaces/Element.mjs';
 import { readFile } from 'fs/promises';
 import { XMLParser } from 'fast-xml-parser';
@@ -129,6 +129,29 @@ describe('ViewManager', () => {
       expect(group?.fillColor).toBe('#0000ff');
       expect(group?.documentation).toBe('Group documentation');
       expect(group?.children).toEqual([]);
+    });
+
+    it('should left-align a new group, as Archi writes one', () => {
+      const view = archimate.createView('Test View');
+
+      const group = archimate.addGroup(view.id, 'Group', { x: 696, y: 372, width: 400, height: 140 }, { id: 'fc474050' })!;
+
+      expect(group.textAlignment).toBe(TextAlignment.Left);
+      // As every group in Archi's testCopySnapshot.archimate
+      expect(archimate.toXml()).toContain('<child xsi:type="archimate:Group" id="fc474050" name="Group" textAlignment="1">');
+      expect(Archimate.fromXml(archimate.toXml()).getView(view.id)!.children).toEqual([group]);
+    });
+
+    it('should keep a given text alignment, and centre the text, Archi default, for null', () => {
+      const view = archimate.createView('Test View');
+      const bounds = { x: 0, y: 0, width: 400, height: 140 };
+
+      const right = archimate.addGroup(view.id, 'Right', bounds, { textAlignment: TextAlignment.Right })!;
+      const centred = archimate.addGroup(view.id, 'Centred', bounds, { textAlignment: null })!;
+
+      expect(right.textAlignment).toBe(TextAlignment.Right);
+      expect(centred).not.toHaveProperty('textAlignment');
+      expect(archimate.toXml()).toContain(`<child xsi:type="archimate:Group" id="${centred.id}" name="Centred">`);
     });
   });
 

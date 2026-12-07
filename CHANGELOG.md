@@ -28,6 +28,7 @@ This project adheres to [Keep a CHANGELOG](http://keepachangelog.com/)
 
 ### Changed
 
+- `addGroup` left-aligns a new group (`textAlignment="1"`), as Archi does for a group it creates, unless `textAlignment` is given; `null` keeps the centred default. A group added without `textAlignment` used to be written without it, so Archi drew its name centred ([#626](https://github.com/localgod/tsarchi/issues/626)).
 - `toDrawio` places bendpoints from the whole-pixel centres of both ends, as Archi does, instead of half-pixel centres ([#607](https://github.com/localgod/tsarchi/issues/607)).
 - ⚠️ Breaking: style settings are checked. A colour must be `#rrggbb`, `lineWidth` one of Archi's 1–3, and every code one of its constant's values. A setting on a kind of shape that does not have it throws, such as `textPosition` on an image or `borderType` on an ArchiMate diagram object, as does `lineStyle` on a connection that shows a relationship. Every setting is checked before any is applied, so a refused style changes nothing ([#582](https://github.com/localgod/tsarchi/issues/582)).
 - ⚠️ Breaking: in `updateDiagramObjectStyle`, a setting given as `undefined` is left as it is; use `null` to remove it ([#582](https://github.com/localgod/tsarchi/issues/582)).

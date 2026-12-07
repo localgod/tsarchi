@@ -7,7 +7,7 @@ import type { Element } from './interfaces/Element.mjs';
 import type { Folder, FolderDetails } from './interfaces/Folder.mjs';
 import type { Relationship, RelationshipInput } from './interfaces/Relationship.mjs';
 import type { Child } from './interfaces/Child.mjs';
-import type { View, ViewConnection, ViewDiagramObject, ViewGroup, ViewReference } from './interfaces/View.mjs';
+import type { View, ViewConnection, ViewDiagramObject, ViewGroup, ViewNote, ViewReference } from './interfaces/View.mjs';
 import type { SourceConnection } from './interfaces/SourceConnection.mjs';
 import type { Bounds } from './interfaces/Bounds.mjs';
 import type { ConnectionStyle, DiagramObjectStyle } from './interfaces/DiagramStyle.mjs';
@@ -1425,6 +1425,27 @@ export class Archimate {
     options?: DiagramObjectStyle & { parentId?: string; id?: string; index?: number; documentation?: string }
   ): ViewGroup | null {
     return this.viewManager.addGroup(viewId, name, bounds, options);
+  }
+
+  /**
+   * Creates a note with `content` in an ArchiMate view, the only kind of view Archi offers notes on, at the top level or
+   * inside `options.parentId`: a group or an ArchiMate diagram object in the view, at any depth, with `bounds` relative
+   * to it, as Archi allows, and any appearance setting of `DiagramObjectStyle` that a note has, such as `borderType`
+   * (one of `NoteBorderType`). As in a note Archi creates, the text is left-aligned unless `textAlignment` is given, and
+   * an empty `content` writes none. It goes at `options.index` among the parent's children, which is also their z-order
+   * (default: the end, on top), and gets `options.id`, or a generated id. Connect it to other objects with
+   * `addConnection` without a relationship. Returns null when the view is not found; throws when the view is a sketch
+   * or canvas, the parent is not found or cannot hold a note, the id is empty or already used in the model, or a
+   * setting is invalid, and a RangeError when `options.index` is not an integer from 0 to the number of the parent's
+   * children. Nothing is changed when it throws.
+   */
+  public addNote(
+    viewId: string,
+    content: string,
+    bounds: Bounds,
+    options?: DiagramObjectStyle & { parentId?: string; id?: string; index?: number }
+  ): ViewNote | null {
+    return this.viewManager.addNote(viewId, content, bounds, options);
   }
 
   /**

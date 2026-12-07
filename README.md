@@ -490,6 +490,7 @@ TSArchi provides comprehensive view management capabilities for creating and man
 
 ```typescript
 import {
+  allowedElementTypesForViewpoint,
   DiagramObjectFigure,
   Gradient,
   LineWidth,
@@ -507,6 +508,12 @@ const view = model.createView("Application Overview", {
   viewpoint: Viewpoint.ApplicationCooperation,
   documentation: "Overview of application components",
 });
+
+// The element types the view's viewpoint allows, from Archi's viewpoint definitions, for example to fill a palette.
+// Junction and Grouping are allowed in every viewpoint; "" (no viewpoint) and Layered allow every type, and every
+// viewpoint allows every relationship type. Archi greys out other elements but keeps them, and validateModel() warns
+// about them (diagram-object-not-in-viewpoint); addDiagramObject() does not refuse them.
+const palette = allowedElementTypesForViewpoint(Viewpoint.ApplicationCooperation); // null for an unknown viewpoint
 
 // Add elements to the view with positioning
 const bounds1 = { x: 100, y: 100, width: 120, height: 55 };
@@ -706,7 +713,7 @@ TSArchi reports problems instead of silently changing the model:
 - Models are validated before saving to catch duplicate IDs, unknown types, broken relationships, broken view references, and references to missing profiles
 - Relationship types are checked against Archi's relationships matrix, including its Junction rules. `upsertRelationship()` throws for a type Archi would not allow, and `allowedRelationshipTypesBetween()` lists the types it accepts
 
-Every issue from `validateModel()` has a `severity`. Only `error` issues stop a model from being saved. `warning` issues cover models Archi still opens and saves: unnamed elements, and relationships that Archi's matrix rejects (older models often have them). Elements and relationships with a type tsarchi does not know (`unknown-type`), such as content from a newer Archi or a plugin, are also warnings: they are kept as loaded and written back unchanged. `upsertElement()` and `upsertRelationship()` still throw for an unknown type.
+Every issue from `validateModel()` has a `severity`. Only `error` issues stop a model from being saved. `warning` issues cover models Archi still opens and saves: unnamed elements, relationships that Archi's matrix rejects (older models often have them), and diagram objects whose element the view's viewpoint does not allow (`diagram-object-not-in-viewpoint`; Archi greys them out). Elements and relationships with a type tsarchi does not know (`unknown-type`), such as content from a newer Archi or a plugin, are also warnings: they are kept as loaded and written back unchanged. `upsertElement()` and `upsertRelationship()` still throw for an unknown type.
 
 ```typescript
 const issues = model.validateModel();

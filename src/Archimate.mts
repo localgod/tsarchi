@@ -41,6 +41,7 @@ import {
   canvasModelTypes,
   archimateNamespace,
   canvasNamespace,
+  allowedElementTypesForViewpoint,
   allowedRelationshipTypes,
   archimateRelationshipTypes,
 } from './constants/archimate-mappings.mjs';
@@ -61,8 +62,9 @@ import type { TypeChangeImpact } from './interfaces/TypeChangeImpact.mjs';
 
 /**
  * Codes for models Archi opens and saves, but that break a naming convention or an ArchiMate rule
- * Archi only enforces when relationships are created, and for types tsarchi does not know, which are
- * saved unchanged. Every other code is an error.
+ * Archi only enforces when relationships are created, for elements a view's viewpoint does not allow
+ * (Archi greys them out but keeps them), and for types tsarchi does not know, which are saved
+ * unchanged. Every other code is an error.
  */
 const warningIssueCodes = new Set<ValidationIssueCode>([
   'missing-name',
@@ -70,6 +72,7 @@ const warningIssueCodes = new Set<ValidationIssueCode>([
   'relationship-endpoint-not-allowed',
   'relationship-type-not-allowed',
   'junction-relationship-type-mismatch',
+  'diagram-object-not-in-viewpoint',
 ]);
 
 type PendingIssue = Omit<ValidationIssue, 'severity'>;
@@ -2279,7 +2282,44 @@ export class Archimate {
         { modelElementIds, relationshipIds, viewIds, endpointIds, connectionIds, shownConcepts, concepts },
         issues
       );
+      if (viewElement.type === 'ArchimateDiagramModel' && viewElement.viewpoint) {
+        this.validateViewpoint(viewElement, children, viewPath, concepts, issues);
+      }
     }
+  }
+
+  /**
+   * Reports the diagram objects, at any depth, whose element the view's viewpoint does not allow. Archi greys them out
+   * but keeps them, so they are warnings. Elements of types tsarchi does not know, and viewpoints Archi does not have,
+   * are not checked.
+   */
+  private validateViewpoint(
+    viewElement: Element,
+    children: Child[],
+    path: string,
+    concepts: Map<string, Element>,
+    issues: PendingIssue[]
+  ): void {
+    const viewpoint = viewElement.viewpoint!;
+    const allowedTypes = allowedElementTypesForViewpoint(viewpoint);
+    if (!allowedTypes) return;
+    const allowed = new Set<string>(allowedTypes);
+    const visit = (list: Child[], listPath: string): void => {
+      for (const [index, child] of list.entries()) {
+        const childPath = `${listPath}.children[${index}]`;
+        const element = child.type === 'DiagramObject' && child.archimateElement ? concepts.get(child.archimateElement) : undefined;
+        if (element && isArchimateModelType(element.type) && !allowed.has(element.type)) {
+          issues.push({
+            code: 'diagram-object-not-in-viewpoint',
+            message: `Diagram object "${child.id}" in view "${viewElement.id}" shows ${element.type} "${element.id}", which the view's viewpoint "${viewpoint}" does not allow.`,
+            path: childPath,
+            id: child.id,
+          });
+        }
+        visit(child.child ?? [], childPath);
+      }
+    };
+    visit(children, path);
   }
 
   private collectViewIds(

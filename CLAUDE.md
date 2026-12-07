@@ -33,6 +33,7 @@ TypeScript library that loads, edits, validates and saves Archi (`.archimate`) m
 - Only write an attribute or element on save when it was present on load (or set in code), so files round-trip byte-for-byte after normalization.
 - Newer Archi styling (e.g. `lineAlpha`, `gradient`, `iconColor`, `iconVisible`) is stored as `<feature name="…" value="…"/>`, not as attributes. Check the real format before mapping anything (see the `verify-archi-format` skill).
 - `*.archimate` is gitignored: new fixtures need `git add -f`.
+- Describe Archi's behaviour, not its source: in comments, tests, CHANGELOG, commits and PRs say what Archi writes, reads, accepts or refuses to open, never its classes, methods, source files or line numbers. tsarchi aims to be compliant with Archi, not to reimplement it, and Archi's implementation changes as Archi does, so such references go stale. Reading Archi's source to find the behaviour is fine (see `CONTRIBUTING.md` and the `verify-archi-format` skill).
 
 ## Fixtures
 

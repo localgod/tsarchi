@@ -30,6 +30,7 @@
   "scripts": {
     "prebuild": "node scripts/generate-index.js",
     "generate:relationships": "node scripts/generate-relationships-matrix.js",
+    "generate:viewpoints": "node scripts/generate-viewpoints.js",
     "upgrade:vite-plus": "node scripts/upgrade-vite-plus.js",
     "build": "tsc --project tsconfig.json && vp pack && node scripts/write-json-schema.js",
     "example": "node ./dist/examples/sample01.mjs --input sample.archimate --output out.archimate",

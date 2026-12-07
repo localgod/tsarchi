@@ -10,6 +10,7 @@ export type ValidationIssueCode =
   | 'relationship-type-not-allowed'
   | 'junction-relationship-type-mismatch'
   | 'diagram-object-missing-element'
+  | 'diagram-object-not-in-viewpoint'
   | 'diagram-reference-missing-view'
   | 'element-missing-profile'
   | 'view-connection-missing-relationship'

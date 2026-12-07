@@ -201,6 +201,17 @@ const stencilled = model.toDrawio(viewId, { stencils: true }); // draw.io's Arch
 - Fill, line and font colours, opacity, line width, font and text alignment are kept; diagram objects without a fill get Archi's default for their layer.
 - Cell ids are the diagram object and connection ids. The export is one-way: tsarchi does not read draw.io files.
 
+### CSV Import and Export
+
+tsarchi does not read or write CSV: the format and the rules for merging rows into a model belong to the application. [`examples/csv.mts`](examples/csv.mts) shows how to do it with the [`csv`](https://www.npmjs.com/package/csv) package, in the layout of Archi's CSV export and import (`elements.csv`, `relations.csv` and `properties.csv`), and [`examples/sample03.mts`](examples/sample03.mts) runs it from the command line:
+
+```bash
+node ./dist/examples/sample03.mjs export -i model.archimate -d out/
+node ./dist/examples/sample03.mjs import -d out/ -i model.archimate -o merged.archimate
+```
+
+Copy the file into your project and change its rules as needed.
+
 ### Nested Folders
 
 User-created folders are kept on load and written back in place on save. Element lookups such as `findElementsByFolder` include elements from nested folders; `getFolders` returns the folder tree, where each folder lists the ids of the elements placed directly in it:

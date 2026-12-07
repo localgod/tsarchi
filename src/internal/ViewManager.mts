@@ -16,6 +16,8 @@ import { toViewChild, toViewConnection } from './ViewChildMapper.mjs';
 import { allSourceConnections, removeViewChildren, removeViewConnections } from './ViewRemoval.mjs';
 import { copyView } from './ViewCopy.mjs';
 import type { Folder } from '../interfaces/Folder.mjs';
+import type { LegendOptions } from '../interfaces/LegendOptions.mjs';
+import { checkLegendOptions, legendDefaults, legendFeature, mergeLegendOptions, readLegendOptions, writeLegendOptions } from './Legend.mjs';
 
 /**
  * Diagram children that Archi lets contain others: ArchiMate diagram objects, groups, sketch stickies and canvas blocks.
@@ -24,6 +26,12 @@ const containerTypes = new Set(['DiagramObject', 'Group', 'SketchModelSticky', '
 
 /** The containers that can hold an ArchiMate element's diagram object: an ArchiMate diagram object or a group. */
 const archimateContainerTypes = new Set(['DiagramObject', 'Group']);
+
+/** The settings of `DiagramObjectStyle` that Archi does not offer on a legend, which draws its own text. */
+const settingsNotOnLegend = new Set(['textAlignment', 'textPosition', 'borderType', 'imagePath', 'imagePosition', 'labelExpression']);
+
+/** The keys of `LegendOptions`. */
+const legendOptionNames = new Set(Object.keys(legendDefaults));
 
 /** Where a new diagram child goes, and its id. */
 type NewChildOptions = { parentId?: string; id?: string; index?: number };
@@ -198,6 +206,76 @@ export class ViewManager {
     insertChild(owner, note, position);
     this.index.addId(note.id);
     return toViewChild(note) as ViewNote;
+  }
+
+  /**
+   * Creates a legend in an ArchiMate view, as a note named `options.name` (default "Legend") with the `legend` feature,
+   * placed as `addNote` places a note. The legend settings left out take Archi's defaults. Returns null when the view is
+   * not found; throws where `addNote` does, for an invalid legend setting, and for a setting of `DiagramObjectStyle`
+   * that Archi does not offer on a legend.
+   */
+  addLegend(
+    viewId: string,
+    bounds: Bounds,
+    options?: Partial<LegendOptions> & DiagramObjectStyle & NewChildOptions & { name?: string }
+  ): ViewNote | null {
+    const viewElement = this.findView(viewId);
+    if (!viewElement) return null;
+    if (viewElement.type !== 'ArchimateDiagramModel') {
+      throw new Error(`View ${viewId} is a ${viewElement.type}; Archi has legends only on ArchiMate views`);
+    }
+
+    const { parentId, id, index, name, ...settings } = options ?? {};
+    const entries = Object.entries(settings);
+    const legend = Object.fromEntries(entries.filter(([key]) => legendOptionNames.has(key))) as Partial<LegendOptions>;
+    const style = Object.fromEntries(entries.filter(([key]) => !legendOptionNames.has(key))) as DiagramObjectStyle;
+    const refused = Object.keys(style).find(key => settingsNotOnLegend.has(key) && style[key as keyof DiagramObjectStyle] !== undefined);
+    if (refused) throw new Error(`A legend has no ${refused}: Archi draws its text itself`);
+    checkLegendOptions(legend);
+
+    const owner = this.ownerFor(viewElement, parentId);
+    const position = insertPosition(owner, index);
+    const note: Child = {
+      id: this.newId(id),
+      type: 'Note',
+      name: name ?? 'Legend',
+      bounds: { ...bounds },
+      features: new Map([[legendFeature, writeLegendOptions(mergeLegendOptions(legendDefaults, legend))]]),
+    };
+    applyDiagramObjectStyle(note, { ...style, textAlignment: TextAlignment.Left });
+    insertChild(owner, note, position);
+    this.index.addId(note.id);
+    return toViewChild(note) as ViewNote;
+  }
+
+  /**
+   * The settings of a legend at any depth in a view, with Archi's defaults for those its `legend` feature leaves out.
+   * Returns null when the view or the object is not found, or the object is not a legend.
+   */
+  getLegendOptions(viewId: string, objectId: string): LegendOptions | null {
+    const child = this.findInView(viewId, objectId);
+    const value = child?.type === 'Note' ? child.features?.get(legendFeature) : undefined;
+    return value === undefined ? null : readLegendOptions(value);
+  }
+
+  /**
+   * Changes the settings of a legend at any depth in a view; the ones left out are not changed. Returns false when the
+   * view or the object is not found; throws when the object is not a legend or a setting is invalid.
+   */
+  setLegendOptions(viewId: string, objectId: string, options: Partial<LegendOptions>): boolean {
+    const legend = this.findInView(viewId, objectId);
+    if (!legend) return false;
+    const value = legend.type === 'Note' ? legend.features?.get(legendFeature) : undefined;
+    if (value === undefined) throw new Error(`Diagram object ${objectId} is not a legend`);
+    checkLegendOptions(options);
+    legend.features!.set(legendFeature, writeLegendOptions(mergeLegendOptions(readLegendOptions(value), options)));
+    return true;
+  }
+
+  /** A diagram child at any depth in a view, or null when the view or the child is not found. */
+  private findInView(viewId: string, objectId: string): Child | null {
+    const viewElement = this.findView(viewId);
+    return viewElement && this.findChild(this.childrenOf(viewElement), objectId);
   }
 
   /**

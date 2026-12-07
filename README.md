@@ -481,6 +481,7 @@ model.upsertRelationship({
 | `IconVisible`                            | `iconVisible` of diagram objects                                                    |
 | `ImagePosition`                          | `imagePosition` of diagram objects, groups, notes, view references and stickies     |
 | `TextRelativePosition`                   | `textRelativePosition` of view connections                                          |
+| `LegendColorScheme`, `LegendSort`        | `colorScheme` and `sort` of legends                                                 |
 
 Methods that take one of these throw on a value that is not in the list, instead of finding nothing or writing a value Archi does not know.
 
@@ -493,6 +494,7 @@ import {
   allowedElementTypesForViewpoint,
   DiagramObjectFigure,
   Gradient,
+  LegendSort,
   LineWidth,
   NoteBorderType,
   TextAlignment,
@@ -588,6 +590,19 @@ const note = model.addNote(
   },
 );
 model.addConnection(view.id, note.id, group.id);
+
+// A legend lists the concepts shown in the view, with their icons and names, and Archi keeps it
+// up to date. It is a note with a legend feature; settings left out take Archi's defaults, and
+// Archi gives a new legend a size of 210 by 320
+const legend = model.addLegend(
+  view.id,
+  { x: 700, y: 20, width: 210, height: 320 },
+  {
+    relations: false,
+    sort: LegendSort.Name,
+  },
+);
+model.setLegendOptions(view.id, legend.id, { rowsPerColumn: 10 });
 
 // Ids are generated unless given. An editor can redo an undone add with the same id;
 // an id that is already used in the model throws
@@ -709,7 +724,7 @@ TSArchi reports problems instead of silently changing the model:
 - Loading text that is not well-formed XML or not an Archi model throws an `ArchimateParseError` (see [Loading and Saving Text](#loading-and-saving-text))
 - Bounds are read as Archi writes them: a missing attribute takes Archi's default (0 for `x` and `y`, -1 for `width` and `height`, which means the default size), a value that is not a number reads as 0, and a diagram object without `<bounds>` gets zero bounds
 - `upsertElement()` and `upsertRelationship()` match on `id`, and throw when the id is already used by something else
-- `addDiagramObject()`, `addGroup()`, `addNote()`, `addViewReference()` and `addConnection()` return `null` when the view does not exist, and throw when the element, relationship, view, parent or diagram object they refer to does not; the update and remove methods return `false` or an empty list instead
+- `addDiagramObject()`, `addGroup()`, `addNote()`, `addLegend()`, `addViewReference()` and `addConnection()` return `null` when the view does not exist, and throw when the element, relationship, view, parent or diagram object they refer to does not; the update and remove methods return `false` or an empty list instead
 - Models are validated before saving to catch duplicate IDs, unknown types, broken relationships, broken view references, and references to missing profiles
 - Relationship types are checked against Archi's relationships matrix, including its Junction rules. `upsertRelationship()` throws for a type Archi would not allow, and `allowedRelationshipTypesBetween()` lists the types it accepts
 

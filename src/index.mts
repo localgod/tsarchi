@@ -13,6 +13,7 @@ export * from "./interfaces/DiagramStyle.mjs";
 export * from "./interfaces/DrawioOptions.mjs";
 export * from "./interfaces/Element.mjs";
 export * from "./interfaces/Folder.mjs";
+export * from "./interfaces/LegendOptions.mjs";
 export * from "./interfaces/Model.mjs";
 export * from "./interfaces/ModelJson.mjs";
 export * from "./interfaces/ModelSnapshot.mjs";

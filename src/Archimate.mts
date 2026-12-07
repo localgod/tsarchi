@@ -8,6 +8,7 @@ import type { Folder, FolderDetails } from './interfaces/Folder.mjs';
 import type { Relationship, RelationshipInput } from './interfaces/Relationship.mjs';
 import type { Child } from './interfaces/Child.mjs';
 import type { View, ViewConnection, ViewDiagramObject, ViewGroup, ViewNote, ViewReference } from './interfaces/View.mjs';
+import type { LegendOptions } from './interfaces/LegendOptions.mjs';
 import type { SourceConnection } from './interfaces/SourceConnection.mjs';
 import type { Bounds } from './interfaces/Bounds.mjs';
 import type { ConnectionStyle, DiagramObjectStyle } from './interfaces/DiagramStyle.mjs';
@@ -1479,6 +1480,48 @@ export class Archimate {
     options?: DiagramObjectStyle & { parentId?: string; id?: string; index?: number }
   ): ViewNote | null {
     return this.viewManager.addNote(viewId, content, bounds, options);
+  }
+
+  /**
+   * Creates a legend in an ArchiMate view: the list of the concepts shown in the view, with their icons and names, that
+   * Archi keeps up to date as concepts are added or removed. As in Archi, it is a note named `options.name` (default
+   * "Legend") with a `legend` feature, left-aligned; Archi versions without legends show it as a plain note. Archi gives
+   * a new legend a size of 210 by 320. The `LegendOptions` given set what it lists and how, and the others take Archi's
+   * defaults. Any appearance setting of `DiagramObjectStyle` applies (fill, gradient, alpha, line, font), except those
+   * Archi does not offer on a legend, which draws its own text: `textAlignment`, `textPosition`, `borderType`,
+   * `imagePath`, `imagePosition` and `labelExpression`. It is placed as `addNote` places a note: at the top level or
+   * inside `options.parentId` (a group or an ArchiMate diagram object, at any depth, with `bounds` relative to it), at
+   * `options.index` among the parent's children (default: the end, on top), with `options.id` or a generated id.
+   * Returns null when the view is not found; throws when the view is a sketch or canvas, the parent is not found or
+   * cannot hold a legend, the id is empty or already used in the model, or a setting is invalid or not offered on a
+   * legend, and a RangeError when `options.index` is not an integer from 0 to the number of the parent's children.
+   * Nothing is changed when it throws.
+   */
+  public addLegend(
+    viewId: string,
+    bounds: Bounds,
+    options?: Partial<LegendOptions> & DiagramObjectStyle & { parentId?: string; id?: string; index?: number; name?: string }
+  ): ViewNote | null {
+    return this.viewManager.addLegend(viewId, bounds, options);
+  }
+
+  /**
+   * Returns the settings of a legend in a view, at any depth, as Archi reads them: a setting its `legend` feature leaves
+   * out, or that is not a number, takes Archi's default, and one out of range is brought within it. Returns null when
+   * the view or the object is not found, or the object is not a legend.
+   */
+  public getLegendOptions(viewId: string, objectId: string): LegendOptions | null {
+    return this.viewManager.getLegendOptions(viewId, objectId);
+  }
+
+  /**
+   * Changes the settings of a legend in a view, at any depth; the ones left out are not changed. The `legend` feature is
+   * written with every setting, as Archi writes it. Change its appearance with `updateDiagramObjectStyle`. Returns false
+   * when the view or the object is not found; throws when the object is not a legend or a setting is invalid, and then
+   * changes nothing.
+   */
+  public setLegendOptions(viewId: string, objectId: string, options: Partial<LegendOptions>): boolean {
+    return this.viewManager.setLegendOptions(viewId, objectId, options);
   }
 
   /**

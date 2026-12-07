@@ -7,7 +7,7 @@ import type { Element } from './interfaces/Element.mjs';
 import type { Folder, FolderDetails } from './interfaces/Folder.mjs';
 import type { Relationship, RelationshipInput } from './interfaces/Relationship.mjs';
 import type { Child } from './interfaces/Child.mjs';
-import type { View, ViewConnection, ViewDiagramObject, ViewGroup } from './interfaces/View.mjs';
+import type { View, ViewConnection, ViewDiagramObject, ViewGroup, ViewReference } from './interfaces/View.mjs';
 import type { SourceConnection } from './interfaces/SourceConnection.mjs';
 import type { Bounds } from './interfaces/Bounds.mjs';
 import type { ConnectionStyle, DiagramObjectStyle } from './interfaces/DiagramStyle.mjs';
@@ -1423,6 +1423,27 @@ export class Archimate {
     options?: DiagramObjectStyle & { parentId?: string; id?: string; index?: number; documentation?: string }
   ): ViewGroup | null {
     return this.viewManager.addGroup(viewId, name, bounds, options);
+  }
+
+  /**
+   * Adds a view reference to a view: a figure that shows another view, `targetViewId`, by its name, as Archi adds when a
+   * view is dropped on a diagram. Any kind of view can hold one, at the top level or inside `options.parentId`: any
+   * container in the view (a group, an ArchiMate diagram object, a sketch sticky or a canvas block), with `bounds`
+   * relative to it, and any appearance setting of `DiagramObjectStyle` that a view reference has. It goes at
+   * `options.index` among the parent's children, which is also their z-order (default: the end, on top), and gets
+   * `options.id`, or a generated id. Deleting the target view removes the reference. Returns null when the view is not
+   * found; throws when the target view is not found, when it is the view itself (Archi does not let a view reference
+   * itself), when the parent is not found or cannot hold it, when the id is empty or already used in the model, or when
+   * a setting is invalid, and a RangeError when `options.index` is not an integer from 0 to the number of the parent's
+   * children. Nothing is changed when it throws.
+   */
+  public addViewReference(
+    viewId: string,
+    targetViewId: string,
+    bounds: Bounds,
+    options?: DiagramObjectStyle & { parentId?: string; id?: string; index?: number }
+  ): ViewReference | null {
+    return this.viewManager.addViewReference(viewId, targetViewId, bounds, options);
   }
 
   /**

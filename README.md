@@ -563,6 +563,11 @@ model.addGroup(
   { parentId: group.id },
 );
 
+// A view reference shows another view by its name, as when a view is dropped on a diagram in
+// Archi. It works on any kind of view, also inside a container; a view cannot reference itself,
+// and deleting the referenced view removes the reference
+model.addViewReference(view.id, "other-view-id", { x: 500, y: 50, width: 120, height: 55 });
+
 // Ids are generated unless given. An editor can redo an undone add with the same id;
 // an id that is already used in the model throws
 model.addDiagramObject(view.id, "app-component-1-id", bounds1, { id: "id-redo" });
@@ -657,7 +662,7 @@ TSArchi reports problems instead of silently changing the model:
 - Loading text that is not well-formed XML or not an Archi model throws an `ArchimateParseError` (see [Loading and Saving Text](#loading-and-saving-text))
 - Bounds are read as Archi writes them: a missing attribute takes Archi's default (0 for `x` and `y`, -1 for `width` and `height`, which means the default size), a value that is not a number reads as 0, and a diagram object without `<bounds>` gets zero bounds
 - `upsertElement()` and `upsertRelationship()` match on `id`, and throw when the id is already used by something else
-- `addDiagramObject()`, `addGroup()` and `addConnection()` return `null` when the view does not exist, and throw when the element, relationship, parent or diagram object they refer to does not; the update and remove methods return `false` or an empty list instead
+- `addDiagramObject()`, `addGroup()`, `addViewReference()` and `addConnection()` return `null` when the view does not exist, and throw when the element, relationship, view, parent or diagram object they refer to does not; the update and remove methods return `false` or an empty list instead
 - Models are validated before saving to catch duplicate IDs, unknown types, broken relationships, broken view references, and references to missing profiles
 - Relationship types are checked against Archi's relationships matrix, including its Junction rules. `upsertRelationship()` throws for a type Archi would not allow, and `allowedRelationshipTypesBetween()` lists the types it accepts
 

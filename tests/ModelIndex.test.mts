@@ -132,6 +132,13 @@ describe('the lookups behind hasId, getElement and findRelationshipsForElement',
       'addGroup into a diagram object',
       (archimate, viewId, [a]) => archimate.addGroup(viewId, 'Group', { x: 0, y: 0, width: 10, height: 10 }, { parentId: a }),
     ],
+    [
+      'addViewReference',
+      (archimate, viewId) => {
+        const other = archimate.createView('Other');
+        archimate.addViewReference(other.id, viewId, { x: 0, y: 0, width: 120, height: 55 });
+      },
+    ],
     ['addConnection', (archimate, viewId, [a, b]) => archimate.addConnection(viewId, b, a)],
     [
       'addConnection (to a connection)',

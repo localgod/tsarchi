@@ -1,0 +1,2 @@
+# Unmodified files from Archi: their CRLF line breaks are part of the test data.
+tests/fixtures/archi/csv/*.csv -text

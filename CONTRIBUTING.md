@@ -62,6 +62,8 @@ npm run example
 
 `sample01` loads the model, adds an Application Component unless one with the same name exists, and saves the model to the output file.
 
+`sample03` exports a model to Archi's three CSV files and imports them back, with the functions in `examples/csv.mts`; run it without arguments for its options. Its CSV handling comes from the `csv` package, a dev dependency: examples may use dev dependencies, the library may not.
+
 New examples go in `examples/`, are named `sampleXX.mts`, import `loadModel` and `saveModel` from `../src/node/ModelFiles.mjs`, and parse their arguments without extra dependencies.
 
 ## Submitting Changes

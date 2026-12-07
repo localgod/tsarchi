@@ -1426,13 +1426,15 @@ export class Archimate {
   }
 
   /**
-   * Creates a connection between two diagram objects in a view, with any appearance setting of `ConnectionStyle`. With
-   * `relationshipId` it shows that relationship, which only an ArchiMate view can do: it throws on a sketch or canvas view.
-   * Without one it is a plain connection, as Archi draws between notes, groups and other objects: written without
-   * xsi:type on an ArchiMate or sketch view (`type` `Connection` with `implicitType`), and as a `CanvasModelConnection`
-   * on a canvas. Its id is `options.id`, or a generated one. Returns null when the view is not found; throws when either
-   * object or the relationship is not found, when the source and target objects do not show the relationship's source
-   * and target, when the id is empty or already used in the model, or when a setting is invalid.
+   * Creates a connection between two diagram objects in a view, with any appearance setting of `ConnectionStyle`. Either
+   * end may also be a connection, for a relationship whose source or target is a relationship; as in Archi, an ArchiMate
+   * view cannot connect a connection to another connection. With `relationshipId` it shows that relationship, which only
+   * an ArchiMate view can do: it throws on a sketch or canvas view. Without one it is a plain connection, as Archi draws
+   * between notes, groups and other objects: written without xsi:type on an ArchiMate or sketch view (`type`
+   * `Connection` with `implicitType`), and as a `CanvasModelConnection` on a canvas. Its id is `options.id`, or a
+   * generated one. Returns null when the view is not found; throws when either end or the relationship is not found,
+   * when the source and target do not show the relationship's source and target, when both ends are connections on an
+   * ArchiMate view, when the id is empty or already used in the model, or when a setting is invalid.
    */
   public addConnection(
     viewId: string,

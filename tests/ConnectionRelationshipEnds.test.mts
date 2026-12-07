@@ -120,3 +120,91 @@ describe('a view connection shows a relationship between the concepts at its end
     ).toEqual([]);
   });
 });
+
+/** A relationship whose source or target is a relationship is drawn as a connection that starts or ends on a connection. */
+describe('addConnection with a connection as source or target', () => {
+  async function fixtureWithoutConnections() {
+    const archimate = Archimate.fromXml(await readFile(fixture, 'utf8'));
+    // Removing the assignment's connection removes the two connections attached to it.
+    expect(archimate.removeConnection('id-c2c-view', 'id-assignment-connection')).toHaveLength(3);
+    return archimate;
+  }
+
+  it("draws the fixture's connections as Archi writes them", async () => {
+    const archimate = await fixtureWithoutConnections();
+
+    archimate.addConnection('id-c2c-view', 'id-clerk-object', 'id-cashier-object', 'id-assignment', { id: 'id-assignment-connection' });
+    const fromConnection = archimate.addConnection(
+      'id-c2c-view',
+      'id-assignment-connection',
+      'id-contract-object',
+      'id-assignment-association',
+      {
+        id: 'id-assignment-association-connection',
+      }
+    );
+    const toConnection = archimate.addConnection(
+      'id-c2c-view',
+      'id-contract-object',
+      'id-assignment-connection',
+      'id-contract-association',
+      {
+        id: 'id-contract-connection',
+      }
+    );
+
+    expect(fromConnection).toMatchObject({ source: 'id-assignment-connection', target: 'id-contract-object' });
+    expect(toConnection).toMatchObject({ source: 'id-contract-object', target: 'id-assignment-connection' });
+    // The same file, but for the bendpoint the API does not set.
+    const expected = (await readFile(fixture, 'utf8')).replace(/\n *<bendpoint [^>]*\/>/, '');
+    expect(archimate.toXml()).toBe(Archimate.fromXml(expected).toXml());
+    expect(archimate.validateModel()).toEqual([]);
+  });
+
+  it('round-trips, and removing the connection an end is on removes the connection', async () => {
+    const archimate = await fixtureWithoutConnections();
+    archimate.addConnection('id-c2c-view', 'id-clerk-object', 'id-cashier-object', 'id-assignment', { id: 'assignment' });
+    archimate.addConnection('id-c2c-view', 'id-contract-object', 'assignment', 'id-contract-association', { id: 'to-assignment' });
+
+    const reloaded = Archimate.fromXml(archimate.toXml());
+    expect(reloaded.toXml()).toBe(archimate.toXml());
+    expect(reloaded.validateModel()).toEqual([]);
+
+    expect(reloaded.removeConnection('id-c2c-view', 'assignment').sort()).toEqual(['assignment', 'to-assignment']);
+    expect(reloaded.toXml()).not.toContain('targetConnections');
+    expect(reloaded.validateModel()).toEqual([]);
+  });
+
+  it('takes a plain connection between a group and a connection', async () => {
+    const archimate = await fixtureWithoutConnections();
+    archimate.addConnection('id-c2c-view', 'id-clerk-object', 'id-cashier-object', 'id-assignment', { id: 'assignment' });
+    const group = archimate.addGroup('id-c2c-view', 'Group', { ...bounds, y: 300 })!.id;
+
+    expect(archimate.addConnection('id-c2c-view', group, 'assignment')).toMatchObject({ source: group, target: 'assignment' });
+    expect(archimate.addConnection('id-c2c-view', 'assignment', group)).toMatchObject({ source: 'assignment', target: group });
+    expect(archimate.validateModel()).toEqual([]);
+  });
+
+  it('refuses a connection end that shows another relationship, and a connection between two connections', async () => {
+    const archimate = await fixtureWithoutConnections();
+    archimate.addConnection('id-c2c-view', 'id-clerk-object', 'id-cashier-object', 'id-assignment', { id: 'assignment' });
+    archimate.addConnection('id-c2c-view', 'id-clerk-object', 'id-cashier-object', undefined, { id: 'plain' });
+    const before = archimate.toXml();
+
+    // A plain connection shows no relationship.
+    expect(() => archimate.addConnection('id-c2c-view', 'id-contract-object', 'plain', 'id-contract-association')).toThrow(
+      'Target object plain does not show the target id-assignment of relationship id-contract-association'
+    );
+    expect(() => archimate.addConnection('id-c2c-view', 'assignment', 'id-contract-object', 'id-contract-association')).toThrow(
+      'Source object assignment does not show the source id-contract'
+    );
+    // Archi does not draw a connection from a connection to a connection on an ArchiMate view, with or without a relationship.
+    expect(() => archimate.addConnection('id-c2c-view', 'plain', 'assignment')).toThrow(
+      'A connection cannot go from connection plain to connection assignment on an ArchiMate view'
+    );
+    expect(() => archimate.addConnection('id-c2c-view', 'id-clerk-object', 'nope')).toThrow(
+      'Source or target diagram object or connection not found in view'
+    );
+    expect(archimate.toXml()).toBe(before);
+  });
+});

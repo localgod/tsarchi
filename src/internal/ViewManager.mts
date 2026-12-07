@@ -169,7 +169,8 @@ export class ViewManager {
   }
 
   /**
-   * Creates a connection between two diagram objects in a view. With a relationship it is an ArchiMate connection, which
+   * Creates a connection between two diagram objects in a view, or between an object and a connection (never two
+   * connections on an ArchiMate view, which Archi refuses). With a relationship it is an ArchiMate connection, which
    * only an ArchiMate view can show. Without one it is the plain connection Archi draws between any objects: written
    * without xsi:type on an ArchiMate or sketch view, and as a `canvas:CanvasModelConnection` on a canvas. Its id is `options.id`, or a generated one.
    */
@@ -187,11 +188,15 @@ export class ViewManager {
     }
 
     const children = this.childrenOf(viewElement);
-    const sourceObject = this.findChild(children, sourceObjectId);
-    const targetObject = this.findChild(children, targetObjectId);
+    const source = this.findEnd(children, sourceObjectId);
+    const target = this.findEnd(children, targetObjectId);
 
-    if (!sourceObject || !targetObject) {
-      throw new Error('Source or target diagram object not found in view');
+    if (!source || !target) {
+      throw new Error('Source or target diagram object or connection not found in view');
+    }
+    // Archi does not let an ArchiMate view draw a connection from one connection to another.
+    if (source.isConnection && target.isConnection && viewElement.type === 'ArchimateDiagramModel') {
+      throw new Error(`A connection cannot go from connection ${sourceObjectId} to connection ${targetObjectId} on an ArchiMate view`);
     }
 
     if (relationshipId) {
@@ -200,12 +205,12 @@ export class ViewManager {
         throw new Error(`Relationship with ID ${relationshipId} not found in model`);
       }
       // The connection's ends must show the relationship's ends, as Archi requires.
-      if (sourceObject.archimateElement !== relationship.source) {
+      if (source.concept !== relationship.source) {
         throw new Error(
           `Source object ${sourceObjectId} does not show the source ${relationship.source} of relationship ${relationshipId}`
         );
       }
-      if (targetObject.archimateElement !== relationship.target) {
+      if (target.concept !== relationship.target) {
         throw new Error(
           `Target object ${targetObjectId} does not show the target ${relationship.target} of relationship ${relationshipId}`
         );
@@ -222,8 +227,9 @@ export class ViewManager {
     };
     applyConnectionStyle(connection, style);
 
-    sourceObject.sourceConnection = [...(sourceObject.sourceConnection ?? []), connection];
-    targetObject.targetConnections = [...(targetObject.targetConnections ?? []), connection.id];
+    // A connection that starts on a connection is stored inside it, as Archi writes it.
+    source.end.sourceConnection = [...(source.end.sourceConnection ?? []), connection];
+    target.end.targetConnections = [...(target.end.targetConnections ?? []), connection.id];
     this.index.addId(connection.id);
     this.index.shown(relationshipId, viewElement.id);
 
@@ -471,6 +477,19 @@ export class ViewManager {
       if (connection) return connection;
     }
     return null;
+  }
+
+  /**
+   * A connection end at any depth: a diagram child or a view connection, with the element or relationship it shows.
+   */
+  private findEnd(
+    children: Child[],
+    id: string
+  ): { end: Child | SourceConnection; concept: string | undefined; isConnection: boolean } | null {
+    const child = this.findChild(children, id);
+    if (child) return { end: child, concept: child.archimateElement, isConnection: false };
+    const connection = this.findConnection(children, id);
+    return connection ? { end: connection, concept: connection.archimateRelationship, isConnection: true } : null;
   }
 
   private hasConnection(children: Child[] | undefined, connectionId: string): boolean {

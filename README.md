@@ -522,10 +522,16 @@ const obj2 = model.addDiagramObject(view.id, "app-component-2-id", bounds2, {
 });
 
 // Create connections between elements
-model.addConnection(view.id, obj1.id, obj2.id, "relationship-id", {
+const connection = model.addConnection(view.id, obj1.id, obj2.id, "relationship-id", {
   lineColor: "#0066cc",
   lineWidth: 2,
 });
+
+// A relationship whose source or target is a relationship is drawn to or from that relationship's
+// connection: here an association from a data object to "relationship-id". Archi refuses a
+// connection from one connection to another on an ArchiMate view, and so does addConnection.
+const data = model.addDiagramObject(view.id, "data-object-id", { x: 200, y: 250, width: 120, height: 55 });
+model.addConnection(view.id, data.id, connection.id, "association-id");
 
 // Create groups to organize elements. Children are drawn in list order, so `index: 0` puts
 // the group behind the shapes added before it (default: the end, on top)

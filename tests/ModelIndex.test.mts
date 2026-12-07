@@ -133,6 +133,15 @@ describe('the lookups behind hasId, getElement and findRelationshipsForElement',
       (archimate, viewId, [a]) => archimate.addGroup(viewId, 'Group', { x: 0, y: 0, width: 10, height: 10 }, { parentId: a }),
     ],
     ['addConnection', (archimate, viewId, [a, b]) => archimate.addConnection(viewId, b, a)],
+    [
+      'addConnection (to a connection)',
+      (archimate, viewId) => {
+        archimate.upsertRelationship({ id: 'about', type: 'AssociationRelationship', source: 'node', target: 'flow' });
+        const node = archimate.addDiagramObject(viewId, 'node', { x: 0, y: 200, width: 120, height: 55 })!;
+        const flow = archimate.getView(viewId)!.children[0].sourceConnections[0].id;
+        archimate.addConnection(viewId, node.id, flow, 'about');
+      },
+    ],
     ['deleteView', (archimate, viewId) => archimate.deleteView(viewId)],
     [
       'deleteView (with a reference to it in another view)',

@@ -64,11 +64,13 @@ import type { TypeChangeImpact } from './interfaces/TypeChangeImpact.mjs';
 /**
  * Codes for models Archi opens and saves, but that break a naming convention or an ArchiMate rule
  * Archi only enforces when relationships are created, for elements a view's viewpoint does not allow
- * (Archi greys them out but keeps them), and for types tsarchi does not know, which are saved
- * unchanged. Every other code is an error.
+ * (Archi greys them out but keeps them), for specializations Archi would not let the user create with the
+ * same name and concept type, and for types tsarchi does not know, which are saved unchanged. Every other
+ * code is an error.
  */
 const warningIssueCodes = new Set<ValidationIssueCode>([
   'missing-name',
+  'duplicate-profile',
   'unknown-type',
   'relationship-endpoint-not-allowed',
   'relationship-type-not-allowed',
@@ -1075,11 +1077,12 @@ export class Archimate {
     const relationshipIds = new Set<string>();
     const endpoints = new Map<string, Element>();
 
-    const profileIds = new Set<string>();
+    const profiles = new Map<string, Profile>();
     for (const [index, profile] of (this.content.profiles || []).entries()) {
       this.recordId(profile.id, `profiles[${index}]`, seenIds, issues);
-      profileIds.add(profile.id);
+      if (!profiles.has(profile.id)) profiles.set(profile.id, profile);
     }
+    this.validateProfileNames(issues);
 
     for (const folderKey of Object.keys(this.model) as FolderKey[]) {
       const folder = this.model[folderKey];
@@ -1089,7 +1092,7 @@ export class Archimate {
       for (const [index, element] of (folder.elements || []).entries()) {
         const path = `folder.${folderKey}.elements[${index}]`;
         this.validateElementFields(element, path, issues);
-        this.validateElementProfiles(element, path, profileIds, issues);
+        this.validateElementProfiles(element, path, profiles, issues);
         this.recordId(element.id, path, seenIds, issues);
 
         if (folderKey === 'relations') {
@@ -2132,12 +2135,54 @@ export class Archimate {
     }
   }
 
-  private validateElementProfiles(element: Element, path: string, profileIds: Set<string>, issues: PendingIssue[]): void {
-    for (const profileId of element.profiles ?? []) {
-      if (!profileIds.has(profileId)) {
+  /**
+   * Reports specializations that share a name (ignoring case, as Archi does) and a concept type with an earlier one.
+   * Archi opens and saves such models, but does not let the user create them.
+   */
+  private validateProfileNames(issues: PendingIssue[]): void {
+    const seen = new Set<string>();
+    for (const [index, profile] of (this.content.profiles || []).entries()) {
+      if (!profile.name || !profile.conceptType) continue;
+      const key = `${profile.conceptType}\u0000${profile.name.toLowerCase()}`;
+      if (seen.has(key)) {
+        issues.push({
+          code: 'duplicate-profile',
+          message: `Specialization "${profile.id}" has the same name "${profile.name}" and concept type "${profile.conceptType}" as another specialization.`,
+          path: `profiles[${index}]`,
+          id: profile.id,
+        });
+      }
+      seen.add(key);
+    }
+  }
+
+  /**
+   * Reports specializations an element or relationship references but the model does not define, and those Archi
+   * refuses to save: more than one specialization on a concept, or one whose concept type is not the concept's type.
+   */
+  private validateElementProfiles(element: Element, path: string, profiles: Map<string, Profile>, issues: PendingIssue[]): void {
+    const applied = element.profiles ?? [];
+    if (applied.length > 1) {
+      issues.push({
+        code: 'element-multiple-profiles',
+        message: `Element "${element.id || path}" has more than one specialization: ${applied.map(id => `"${id}"`).join(', ')}.`,
+        path,
+        id: element.id,
+      });
+    }
+    for (const profileId of applied) {
+      const profile = profiles.get(profileId);
+      if (!profile) {
         issues.push({
           code: 'element-missing-profile',
           message: `Element "${element.id || path}" references missing profile "${profileId}".`,
+          path,
+          id: element.id,
+        });
+      } else if (profile.conceptType !== element.type) {
+        issues.push({
+          code: 'element-profile-type-mismatch',
+          message: `Element "${element.id || path}" of type "${element.type}" has specialization "${profileId}" for type "${profile.conceptType ?? '(none)'}".`,
           path,
           id: element.id,
         });

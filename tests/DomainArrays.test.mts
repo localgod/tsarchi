@@ -3,6 +3,8 @@ import { readFile } from 'fs/promises';
 import { Archimate } from '../src/Archimate.mjs';
 import type { Child } from '../src/interfaces/Child.mjs';
 import type { SourceConnection } from '../src/interfaces/SourceConnection.mjs';
+import { archimateToSchema } from '../src/internal/SchemaAccess.mjs';
+import { buildArchimateXml } from '../src/internal/Xml.mjs';
 
 const fixture = 'tests/fixtures/roundtrip/connection-to-connection.archimate';
 
@@ -44,6 +46,8 @@ describe('profiles and targetConnections are id arrays', () => {
     expect(model.toXml()).toBe(Archimate.fromXml(xml).toXml());
   });
 
+  // Archi refuses to save more than one specialization on a concept (validateModel() reports it), so this writes the
+  // schema without validation to check the attribute format.
   it('writes profiles joined by spaces and leaves out an empty list', async () => {
     const model = Archimate.fromXml(await readFile(fixture, 'utf8'));
     model.setProfiles([
@@ -53,7 +57,7 @@ describe('profiles and targetConnections are id arrays', () => {
     model.updateElement('id-clerk', { profiles: ['id-p1', 'id-p2'] });
     model.updateElement('id-cashier', { profiles: [] });
 
-    const xml = model.toXml();
+    const xml = buildArchimateXml(archimateToSchema(model));
     expect(xml).toContain('id="id-clerk" profiles="id-p1 id-p2"');
     expect(xml).not.toMatch(/id="id-cashier" profiles=/);
     expect(Archimate.fromXml(xml).getElement('id-clerk')!.profiles).toEqual(['id-p1', 'id-p2']);

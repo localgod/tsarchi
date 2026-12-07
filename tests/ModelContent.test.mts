@@ -106,6 +106,53 @@ describe('model-level content', () => {
     expect(archimate.validateModel()).toEqual([expect.objectContaining({ code: 'element-missing-profile', id: 'id-customer' })]);
   });
 
+  it('should report a specialization whose concept type is not the concept type as an error', async () => {
+    const archimate = await parseFile(fixture);
+    archimate.updateElement('id-customer', { profiles: ['id-profile-draft'] });
+    archimate.updateElement('id-rel-assignment', { profiles: ['id-profile-premium'] });
+
+    expect(archimate.validateModel()).toEqual([
+      expect.objectContaining({ code: 'element-profile-type-mismatch', severity: 'error', id: 'id-customer' }),
+      expect.objectContaining({ code: 'element-profile-type-mismatch', severity: 'error', id: 'id-rel-assignment' }),
+    ]);
+    expect(() => archimate.toXml()).toThrow();
+  });
+
+  it('should report a specialization without a concept type applied to a concept as an error', async () => {
+    const archimate = await parseFile(fixture);
+    archimate.setProfiles(
+      archimate.getProfiles().map(profile => (profile.id === 'id-profile-premium' ? { id: profile.id, name: profile.name } : profile))
+    );
+
+    expect(archimate.validateModel()).toEqual([
+      expect.objectContaining({ code: 'element-profile-type-mismatch', severity: 'error', id: 'id-customer' }),
+    ]);
+  });
+
+  it('should report a concept with more than one specialization as an error', async () => {
+    const archimate = await parseFile(fixture);
+    archimate.setProfiles([...archimate.getProfiles(), { id: 'id-profile-vip', name: 'VIP', conceptType: 'BusinessActor' }]);
+    archimate.updateElement('id-customer', { profiles: ['id-profile-premium', 'id-profile-vip'] });
+
+    expect(archimate.validateModel()).toEqual([
+      expect.objectContaining({ code: 'element-multiple-profiles', severity: 'error', id: 'id-customer' }),
+    ]);
+  });
+
+  it('should warn about specializations with the same name, ignoring case, and concept type', async () => {
+    const archimate = await parseFile(fixture);
+    archimate.setProfiles([
+      ...archimate.getProfiles(),
+      { id: 'id-profile-premium-2', name: 'PREMIUM', conceptType: 'BusinessActor' },
+      { id: 'id-profile-premium-role', name: 'Premium', conceptType: 'BusinessRole' },
+    ]);
+
+    expect(archimate.validateModel()).toEqual([
+      expect.objectContaining({ code: 'duplicate-profile', severity: 'warning', id: 'id-profile-premium-2', path: 'profiles[3]' }),
+    ]);
+    expect(() => archimate.toXml()).not.toThrow();
+  });
+
   it('should treat profile ids as used ids', async () => {
     const archimate = await parseFile(fixture);
 

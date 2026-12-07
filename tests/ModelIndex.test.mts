@@ -173,6 +173,16 @@ describe('the lookups behind hasId, getElement and findRelationshipsForElement',
       (archimate, viewId) => archimate.removeConnection(viewId, archimate.getView(viewId)!.children[0].sourceConnections[0].id),
     ],
     ['removeFromView', (archimate, viewId, [a, b]) => archimate.removeFromView(viewId, [a, b])],
+    [
+      'removeDiagramObject and removeFromView, keeping children',
+      (archimate, viewId, [a, b]) => {
+        const group = archimate.addGroup(viewId, 'Group', { x: 0, y: 0, width: 300, height: 300 })!;
+        const inner = archimate.addGroup(viewId, 'Inner', { x: 10, y: 10, width: 100, height: 100 }, { parentId: group.id })!;
+        archimate.addDiagramObject(viewId, 'node', { x: 10, y: 10, width: 1, height: 1 }, { parentId: inner.id });
+        archimate.removeDiagramObject(viewId, group.id, { keepChildren: true });
+        archimate.removeFromView(viewId, [inner.id, a, b], { keepChildren: true });
+      },
+    ],
     ['duplicateView', (archimate, viewId) => archimate.duplicateView(viewId)],
     ['createFolder', archimate => archimate.createFolder(archimate.getFolder('application').id, { name: 'Sub' })],
     [

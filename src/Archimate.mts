@@ -1560,9 +1560,15 @@ export class Archimate {
    * nested in it and every connection to or from any of them. The elements and relationships they show stay in the model.
    * Returns the ids of everything removed, the child first; empty when the view or the child is not found, including
    * when the id is a connection's.
+   *
+   * With `options.keepChildren`, it removes the child but keeps what is nested in it, as Archi's "Delete from View
+   * (keep children)" does: the nested children move to the end of the removed child's parent (the view, for a child at
+   * the top level), in their order, with their bounds moved by the removed child's position so they stay where they
+   * were drawn. They keep their own children and connections; only the removed child's own connections, and those
+   * attached to them, are removed.
    */
-  public removeDiagramObject(viewId: string, diagramObjectId: string): string[] {
-    return this.viewManager.removeDiagramObject(viewId, diagramObjectId);
+  public removeDiagramObject(viewId: string, diagramObjectId: string, options?: { keepChildren?: boolean }): string[] {
+    return this.viewManager.removeDiagramObject(viewId, diagramObjectId, options);
   }
 
   /**
@@ -1580,9 +1586,13 @@ export class Archimate {
    * instead of one per id. Ids not found, including those removed along with another id in the list, are skipped. The
    * elements and relationships stay in the model. Returns the ids of everything removed, empty when the view or none of
    * the ids is found.
+   *
+   * With `options.keepChildren`, each diagram child is removed as `removeDiagramObject` does with `keepChildren`, one id
+   * after another in the order given, as Archi deletes a selection while keeping children: children moved out of one
+   * container are removed too if their id is in the list, keeping their own children in turn.
    */
-  public removeFromView(viewId: string, ids: Iterable<string>): string[] {
-    return this.viewManager.removeFromView(viewId, ids);
+  public removeFromView(viewId: string, ids: Iterable<string>, options?: { keepChildren?: boolean }): string[] {
+    return this.viewManager.removeFromView(viewId, ids, options);
   }
 
   /**

@@ -140,8 +140,9 @@ export class ViewManager {
   /**
    * Creates a group in a view, or inside `options.parentId`: a group or an ArchiMate diagram object in the view, at any
    * depth, with `bounds` relative to it, as Archi allows, at `options.index` among the parent's children (default: the
-   * end) and with `options.id` (default: a generated id). Returns null when the view is not found; throws when the
-   * parent is not found or cannot hold a group, or the id or index is invalid.
+   * end) and with `options.id` (default: a generated id). Like a group Archi creates, its text is left-aligned unless
+   * `textAlignment` says otherwise. Returns null when the view is not found; throws when the parent is not found or
+   * cannot hold a group, or the id or index is invalid.
    */
   addGroup(
     viewId: string,
@@ -162,7 +163,10 @@ export class ViewManager {
       bounds: { ...bounds },
       ...(documentation !== undefined && { documentation }),
     };
-    applyDiagramObjectStyle(group, style);
+    applyDiagramObjectStyle(group, {
+      ...style,
+      textAlignment: style.textAlignment === undefined ? TextAlignment.Left : style.textAlignment,
+    });
     insertChild(owner, group, position);
     this.index.addId(group.id);
     return toViewChild(group) as ViewGroup;

@@ -1412,7 +1412,8 @@ export class Archimate {
   /**
    * Creates a group in a view, or inside `options.parentId`: a group or an ArchiMate diagram object in the view, at any
    * depth, with `bounds` relative to it, as Archi allows, and any appearance setting of `DiagramObjectStyle` that a group
-   * has. It goes at `options.index` among the parent's children, which is also their z-order (default: the end, on top;
+   * has. As in a group Archi creates, the text is left-aligned unless `textAlignment` is given (`null` centres it).
+   * It goes at `options.index` among the parent's children, which is also their z-order (default: the end, on top;
    * 0 puts a group behind the shapes it surrounds), and gets `options.id`, or a generated id. Returns null when the view
    * is not found; throws when the parent is not found or cannot hold a group, the id is empty or already used in the
    * model, or a setting is invalid, and a RangeError when `options.index` is not an integer from 0 to the number of the

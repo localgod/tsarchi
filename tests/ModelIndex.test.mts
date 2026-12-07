@@ -75,6 +75,8 @@ function modelWithView() {
   archimate.upsertElement({ id: 'app-b', name: 'B', type: 'ApplicationComponent' });
   archimate.upsertElement({ id: 'node', name: 'Node', type: 'Node' });
   archimate.upsertRelationship({ id: 'flow', name: 'Data', type: 'FlowRelationship', source: 'app-a', target: 'app-b' });
+  // Not shown in the view, so its ends can change.
+  archimate.upsertRelationship({ id: 'back', name: 'Back', type: 'FlowRelationship', source: 'app-b', target: 'app-a' });
   const view = archimate.createView('View');
   const a = archimate.addDiagramObject(view.id, 'app-a', { x: 0, y: 0, width: 120, height: 55 })!;
   const b = archimate.addDiagramObject(view.id, 'app-b', { x: 200, y: 0, width: 120, height: 55 })!;
@@ -93,7 +95,7 @@ describe('the lookups behind hasId, getElement and findRelationshipsForElement',
     ],
     ['updateElement (name)', archimate => archimate.updateElement('app-a', { name: 'A2' })],
     ['updateElement (type moves it to another folder)', archimate => archimate.updateElement('app-a', { type: 'BusinessActor' })],
-    ['updateElement (relationship target)', archimate => archimate.updateElement('flow', { target: 'node' })],
+    ['updateElement (relationship target)', archimate => archimate.updateElement('back', { target: 'node' })],
     [
       'updateElement (view children)',
       (archimate, viewId) =>
@@ -111,8 +113,9 @@ describe('the lookups behind hasId, getElement and findRelationshipsForElement',
     ],
     [
       'upsertRelationship (existing)',
-      archimate => archimate.upsertRelationship({ id: 'flow', name: '', type: 'FlowRelationship', source: 'app-a', target: 'node' }),
+      archimate => archimate.upsertRelationship({ id: 'back', name: '', type: 'FlowRelationship', source: 'app-b', target: 'node' }),
     ],
+    ['reverseRelationship', archimate => archimate.reverseRelationship('flow')],
     ['deleteRelationship', archimate => archimate.deleteRelationship('flow')],
     ['createView', archimate => archimate.createView('Other')],
     ['addDiagramObject', (archimate, viewId) => archimate.addDiagramObject(viewId, 'node', { x: 0, y: 0, width: 1, height: 1 })],
@@ -325,7 +328,7 @@ describe('upsertRelationship with an id that is in use', () => {
     expect(() =>
       archimate.upsertRelationship({ id: 'app-a', name: '', type: 'FlowRelationship', source: 'app-b', target: 'node' })
     ).toThrow('ID "app-a" is already in use.');
-    expect(archimate.listRelationships().map(relationship => relationship.id)).toEqual(['flow']);
+    expect(archimate.listRelationships().map(relationship => relationship.id)).toEqual(['flow', 'back']);
     expect(archimate.validateModel().filter(issue => issue.code === 'duplicate-id')).toEqual([]);
   });
 

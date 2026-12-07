@@ -30,6 +30,7 @@ import { readSnapshot, writeSnapshot } from './internal/Snapshot.mjs';
 import { formatJson, isJsonStructureError, jsonToSnapshot, snapshotToJson } from './internal/JsonFormat.mjs';
 import type { ModelSnapshot } from './interfaces/ModelSnapshot.mjs';
 import { allSourceConnections, removeViewChildren, removeViewConnections } from './internal/ViewRemoval.mjs';
+import { mismatchedConnection, reverseConnections } from './internal/ConnectionEnds.mjs';
 import {
   folderType,
   elementTypeToFolderKey,
@@ -279,7 +280,9 @@ export class Archimate {
    * Updates an element by ID.
    *
    * If the type changes, the element is moved to the appropriate folder.
-   * Relationship source/target and IDs are preserved unless explicitly patched.
+   * Relationship source/target and IDs are preserved unless explicitly patched. A new source or target throws when a
+   * view connection showing the relationship would then end on an object that shows another concept; use
+   * `reverseRelationship` to swap them.
    * A key set to undefined removes that field (`name` becomes empty; `id` and `type` are kept); keys left out are unchanged.
    * `properties` replaces the whole list; build it with `setProperty` and the other property helpers to change one key.
    * Returns a copy of the updated element.
@@ -294,6 +297,12 @@ export class Archimate {
     const nextFolderKey = nextType === location.element.type ? location.folderKey : elementTypeToFolderKey.get(nextType);
     if (!nextFolderKey) {
       throw new Error(`Unknown element type "${nextType}".`);
+    }
+
+    if (location.folderKey === 'relations') {
+      const { source, target } = location.element;
+      const issue = this.connectionEndsIssue(elementId, patch.source ?? source!, patch.target ?? target!);
+      if (issue) throw new Error(issue.message);
     }
 
     const changesIds = Archimate.patchChangesIds(location.element, patch);
@@ -537,7 +546,9 @@ export class Archimate {
    *   model;
    * - `relationship-endpoint-not-allowed`, `relationship-type-not-allowed`, `junction-relationship-type-mismatch`: the
    *   type is not allowed between the two ends (see `allowedRelationshipTypesBetween`);
-   * - `duplicate-id`: the id is used by something other than a relationship, so it cannot be added or updated.
+   * - `duplicate-id`: the id is used by something other than a relationship, so it cannot be added or updated;
+   * - `view-connection-relationship-mismatch`: a new source or target for a stored relationship that a view connection
+   *   shows, whose object at that end shows another concept. Remove the connection first, or use `reverseRelationship`.
    */
   public checkRelationship(relationship: RelationshipInput): RelationshipIssue | null {
     if (elementTypeToFolderKey.get(relationship.type as ArchimateModelType) !== 'relations') {
@@ -568,7 +579,62 @@ export class Archimate {
     if (relationship.id && this.hasId(relationship.id) && this.index.element(relationship.id)?.folderKey !== 'relations') {
       return { code: 'duplicate-id', message: `ID "${relationship.id}" is already in use.` };
     }
+    return relationship.id ? this.connectionEndsIssue(relationship.id, relationship.source, relationship.target) : null;
+  }
+
+  /**
+   * Why a stored relationship cannot get a new source or target: a view connection that shows it would then start or
+   * end on an object that shows another concept, which Archi does not allow. Null when the relationship is not stored,
+   * or every connection showing it still fits.
+   */
+  private connectionEndsIssue(relationshipId: string, source: string, target: string): RelationshipIssue | null {
+    const entry = this.index.element(relationshipId);
+    if (entry?.folderKey !== 'relations') return null;
+    if (entry.element.source === source && entry.element.target === target) return null;
+    for (const view of this.viewsShowing([relationshipId])) {
+      const mismatch = mismatchedConnection(view, relationshipId, source, target);
+      if (!mismatch) continue;
+      const { connection, end, shown } = mismatch;
+      const reversed = source === entry.element.target && target === entry.element.source;
+      return {
+        code: 'view-connection-relationship-mismatch',
+        message:
+          `Relationship "${relationshipId}" cannot change its ${end} to "${end === 'source' ? source : target}": view connection ` +
+          `"${connection.id}" in view "${view.id}" shows it from an object that shows "${shown}". ` +
+          (reversed ? 'Use reverseRelationship to swap source and target.' : 'Remove the connection first.'),
+      };
+    }
     return null;
+  }
+
+  /**
+   * Swaps the source and target of a relationship, and reverses every view connection that shows it, so each runs from
+   * the object of the new source to the object of the new target, along the same route. Throws, without changing the
+   * model, when the reversed relationship is not allowed: `checkRelationship` gives the reason first. Returns a copy of
+   * the reversed relationship, or null when there is no relationship with that id.
+   */
+  public reverseRelationship(relationshipId: string): Relationship | null {
+    const entry = this.index.element(relationshipId);
+    if (entry?.folderKey !== 'relations') return null;
+    const relationship = entry.element as Relationship;
+    const reversed = { ...relationship, source: relationship.target, target: relationship.source };
+
+    const source = this.findRelationshipEndpoint(reversed.source);
+    const target = this.findRelationshipEndpoint(reversed.target);
+    if (!source || !target) {
+      throw new Error(`Relationship "${relationshipId}" cannot be reversed: its ${source ? 'source' : 'target'} is not in the model.`);
+    }
+    const lookup = (id: string) => this.index.element(id)?.element;
+    const issue = this.relationshipTypeIssue(reversed, source, target, lookup, id => this.index.relationshipsOf(id));
+    if (issue) throw new Error(issue.message);
+
+    // Every view is checked before any is changed.
+    const views = this.viewsShowing([relationshipId]);
+    for (const view of views) reverseConnections(view, relationshipId, true);
+    for (const view of views) reverseConnections(view, relationshipId);
+    [relationship.source, relationship.target] = [reversed.source, reversed.target];
+    this.index.replaced('relations', 'relations', relationship);
+    return copyElement(relationship) as Relationship;
   }
 
   /**

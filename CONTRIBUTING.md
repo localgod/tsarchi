@@ -34,6 +34,13 @@ The goal of TSArchi is that files written by Archi are saved back unchanged, so 
 
 `*.archimate` files are ignored by git, so add new fixtures with `git add -f`.
 
+## Describing Archi's Behaviour
+
+When a change follows Archi, describe what Archi does in code comments, tests, the changelog, commit messages and pull requests: what it writes, reads, accepts or refuses to open ("Archi writes it as a `<feature>`", "Archi won't open such a file"), with a real Archi file that shows it where there is one. Don't name Archi's classes, methods, source files or line numbers, and don't give how Archi's code works as the reason for a choice. Reading Archi's source to find out how it behaves is fine; write up the behaviour, for two reasons:
+
+- TSArchi aims to be compliant with Archi, not to reimplement it. What it has to match is Archi's behaviour, so that is the reason to give.
+- Archi's implementation changes as Archi changes. A reference to its classes or files goes stale and stops explaining anything, while the behaviour stays checkable against Archi and its files.
+
 ## Running Examples
 
 The `examples/` folder holds scripts that use the library. They take two options:

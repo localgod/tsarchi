@@ -18,8 +18,7 @@ import { copyView } from './ViewCopy.mjs';
 import type { Folder } from '../interfaces/Folder.mjs';
 
 /**
- * Diagram children that can contain others: the classes with `DiagramModelContainer` in Archi's `archimate.ecore`
- * (`DiagramModelArchimateObject`, `DiagramModelGroup`, `SketchModelSticky`) and `canvas.ecore` (`CanvasModelBlock`).
+ * Diagram children that Archi lets contain others: ArchiMate diagram objects, groups, sketch stickies and canvas blocks.
  */
 const containerTypes = new Set(['DiagramObject', 'Group', 'SketchModelSticky', 'CanvasModelBlock']);
 
@@ -172,8 +171,7 @@ export class ViewManager {
   /**
    * Creates a connection between two diagram objects in a view. With a relationship it is an ArchiMate connection, which
    * only an ArchiMate view can show. Without one it is the plain connection Archi draws between any objects: written
-   * without xsi:type (a DiagramModelConnection) on an ArchiMate or sketch view, and as a CanvasModelConnection on a
-   * canvas. Its id is `options.id`, or a generated one.
+   * without xsi:type on an ArchiMate or sketch view, and as a `canvas:CanvasModelConnection` on a canvas. Its id is `options.id`, or a generated one.
    */
   addConnection(
     viewId: string,
@@ -523,9 +521,8 @@ function findNestedFolder(folders: Folder[], elementId: string): Folder | undefi
 }
 
 /**
- * The type of a new view connection, as Archi creates it. One that shows a relationship is `archimate:Connection`
- * (DiagramModelArchimateConnection). A plain one on an ArchiMate or sketch view is a DiagramModelConnection, the
- * declared type of `sourceConnections`, so EMF leaves out its xsi:type; tsarchi reads that as `Connection` with
+ * The type of a new view connection, as Archi creates it. One that shows a relationship is `archimate:Connection`.
+ * Archi writes a plain one on an ArchiMate or sketch view without xsi:type; tsarchi reads that as `Connection` with
  * `implicitType`. A canvas has its own `canvas:CanvasModelConnection`.
  */
 function connectionType(viewType: string, relationshipId: string | undefined): Pick<SourceConnection, 'type' | 'implicitType'> {

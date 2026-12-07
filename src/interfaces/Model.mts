@@ -9,7 +9,7 @@ export interface ModelFolder {
   documentation?: string;
   /** The `<property>` entries in file order. A key may appear more than once, as Archi allows. */
   properties?: Property[];
-  /** `<feature>` entries (Archi's `IFeatures`), in file order. */
+  /** `<feature>` entries, in file order. */
   features?: Map<string, string>;
   /** All elements in this folder, including those placed in nested folders. */
   elements?: Element[];

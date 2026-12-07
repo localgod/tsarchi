@@ -2,7 +2,7 @@ import type { Bounds } from '../interfaces/Bounds.mjs';
 import type { Bounds as SchemaBounds } from '../interfaces/schema/Bounds.mjs';
 
 /**
- * Defaults from Archi's `archimate.ecore` (`Bounds`). EMF does not write attributes equal to their default.
+ * Archi's defaults for `<bounds>`. Archi does not write an attribute equal to its default.
  */
 const defaults: Bounds = { x: 0, y: 0, width: -1, height: -1 };
 const keys = ['x', 'y', 'width', 'height'] as const;

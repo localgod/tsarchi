@@ -1745,9 +1745,9 @@ export class Archimate {
   }
 
   /**
-   * Checks a relationship's type against Archi's rules, following ArchimateModelUtils.isValidRelationship
-   * (commit ccdac67) and the relationships matrix (com.archimatetool.model/model/relationships.xml, commit 6d23608):
-   * - a relationship may not connect to itself or to one of its own endpoints (hasDirectRelationship);
+   * Checks a relationship's type against the relationships Archi allows, using the relationships matrix
+   * (`relationships-matrix.mts`):
+   * - a relationship may not connect to itself or to one of its own endpoints;
    * - the type must be allowed by the matrix between the source and target types;
    * - on a Junction, the relationships on either side must also be allowed between the concepts it links,
    *   and every relationship on it must have the same type, except aggregation or composition from a

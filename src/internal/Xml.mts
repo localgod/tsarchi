@@ -21,7 +21,7 @@ function decodeReferences(raw: string): string {
  * Reads values as an XML parser such as Archi's does, which fast-xml-parser leaves to its caller: a literal line
  * break in text is `\n`, literal whitespace in an attribute value is a space, and character references give the
  * character itself. Archi writes a carriage return in text as `&#xD;` and tabs and line breaks in attribute values as
- * `&#x9;`, `&#xA;` and `&#xD;` (EMF's `XMLSaveImpl.Escape`).
+ * `&#x9;`, `&#xA;` and `&#xD;`.
  */
 export const xmlValueOptions = {
   processEntities: false,

@@ -1,7 +1,7 @@
 /**
  * Named values for the codes and fixed strings that Archi writes in .archimate files, so callers can pick one by name
- * instead of typing a number or string. Each object is frozen: a misspelt name is `undefined`. The values are Archi's
- * own, from `com.archimatetool.model` (the Java interface each comes from is named on it).
+ * instead of typing a number or string. Each object is frozen: a misspelt name is `undefined`. The values are the ones
+ * Archi writes.
  */
 
 /** The top-level folders of a model, as taken by `findElementsByFolder`, `getFolder` and the other folder methods. */
@@ -23,43 +23,43 @@ export const RelationshipDirection = Object.freeze({ Source: 'source', Target: '
 /** Which way `findReachableElements` follows relationships: from source to target, from target to source, or either way. */
 export const TraversalDirection = Object.freeze({ Outgoing: 'outgoing', Incoming: 'incoming', Both: 'both' } as const);
 
-/** `accessType` of an Access relationship (`IAccessRelationship`). Write is Archi's default and is not written. */
+/** `accessType` of an Access relationship. Write is Archi's default and is not written. */
 export const AccessType = Object.freeze({ Write: 0, Read: 1, Unspecified: 2, ReadWrite: 3 } as const);
 
-/** `textAlignment` of a diagram object, group or note (`ITextAlignment`). Center is Archi's default. */
+/** `textAlignment` of a diagram object, group or note. Center is Archi's default. */
 export const TextAlignment = Object.freeze({ Left: 1, Center: 2, Right: 4 } as const);
 
-/** `figure` of an ArchiMate diagram object (`type` in the file, `IDiagramModelArchimateObject`): the box or Archi's alternate figure. Default is Archi's default and is not written. */
+/** `figure` of an ArchiMate diagram object (`type` in the file): the box or Archi's alternate figure. Default is Archi's default and is not written. */
 export const DiagramObjectFigure = Object.freeze({ Default: 0, Alternate: 1 } as const);
 
-/** `textPosition` of a diagram object, group or note (`ITextPosition`). */
+/** `textPosition` of a diagram object, group or note. */
 export const TextPosition = Object.freeze({ Top: 0, Center: 1, Bottom: 2 } as const);
 
-/** `textPosition` of a view connection: where along the line its name is drawn (`IDiagramModelConnection`). Middle is Archi's default. */
+/** `textPosition` of a view connection: where along the line its name is drawn. Middle is Archi's default. */
 export const ConnectionTextPosition = Object.freeze({ Source: 0, Middle: 1, Target: 2 } as const);
 
-/** `connectionRouterType` of a view (`IDiagramModel`). Manual (bendpoints) is Archi's default. */
+/** `connectionRouterType` of a view. Manual (bendpoints) is Archi's default. */
 export const ConnectionRouterType = Object.freeze({ Manual: 0, Manhattan: 2 } as const);
 
-/** `borderType` of a group (`IDiagramModelGroup`). Tabbed is Archi's default. */
+/** `borderType` of a group. Tabbed is Archi's default. */
 export const GroupBorderType = Object.freeze({ Tabbed: 0, Rectangle: 1 } as const);
 
-/** `borderType` of a note (`IDiagramModelNote`). Dog-ear is Archi's default. */
+/** `borderType` of a note. Dog-ear is Archi's default. */
 export const NoteBorderType = Object.freeze({ DogEar: 0, Rectangle: 1, None: 2 } as const);
 
-/** `lineWidth` of a diagram object or view connection (`ILineObject`): Archi's Normal, Medium and Heavy. Normal is Archi's default. */
+/** `lineWidth` of a diagram object or view connection: Archi's Normal, Medium and Heavy. Normal is Archi's default. */
 export const LineWidth = Object.freeze({ Normal: 1, Medium: 2, Heavy: 3 } as const);
 
-/** `lineStyle` feature of a diagram object (`IDiagramModelObject`). Default draws the type's own line and is Archi's default. */
+/** `lineStyle` feature of a diagram object. Default draws the type's own line and is Archi's default. */
 export const LineStyle = Object.freeze({ Default: -1, Solid: 0, Dashed: 1, Dotted: 2, None: 3 } as const);
 
-/** `gradient` feature of a diagram object (`IDiagramModelObject`): the side the fill fades towards. None is Archi's default. */
+/** `gradient` feature of a diagram object: the side the fill fades towards. None is Archi's default. */
 export const Gradient = Object.freeze({ None: -1, Top: 0, Left: 1, Right: 2, Bottom: 3 } as const);
 
-/** `iconVisible` feature of a diagram object (`IDiagramModelObject`). IfNoImage is Archi's default. */
+/** `iconVisible` feature of a diagram object. IfNoImage is Archi's default. */
 export const IconVisible = Object.freeze({ IfNoImage: 0, Always: 1, Never: 2 } as const);
 
-/** `imagePosition` of a diagram object, group, note, view reference or sticky (`IIconic`). TopRight is Archi's default. */
+/** `imagePosition` of a diagram object, group, note, view reference or sticky. TopRight is Archi's default. */
 export const ImagePosition = Object.freeze({
   TopLeft: 0,
   TopCentre: 1,
@@ -74,7 +74,7 @@ export const ImagePosition = Object.freeze({
 } as const);
 
 /**
- * `lineStyle` of a connection that shows no relationship (`type` in the file, `IDiagramModelConnection`): flags to add
+ * `lineStyle` of a connection that shows no relationship (`type` in the file): flags to add
  * together, such as `Dashed + ArrowFillTarget`. Solid with no arrows (0) is Archi's default. A connection that shows a
  * relationship is drawn in that relationship's notation instead.
  */
@@ -90,7 +90,7 @@ export const ConnectionLineStyle = Object.freeze({
   ArrowLineSource: 128,
 } as const);
 
-/** `textRelativePosition` feature of a view connection (`IDiagramModelConnection`): where its name sits relative to the line. Center is Archi's default. */
+/** `textRelativePosition` feature of a view connection: where its name sits relative to the line. Center is Archi's default. */
 export const TextRelativePosition = Object.freeze({
   Center: 2,
   North: 1,

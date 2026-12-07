@@ -17,7 +17,7 @@
   <feature name="modelFeature" value="kept"/>
   <property key="Owner" value="Enterprise Architecture"/>
   <property key="Status" value="Draft"/>
-  <purpose>Model-level content from archimate.ecore.</purpose>
+  <purpose>Model-level content Archi writes.</purpose>
   <metadata>
     <entry key="schema" value="Dublin Core"/>
     <entry key="creator" value="tsarchi"/>

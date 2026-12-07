@@ -39,8 +39,8 @@ export const childAttributes: readonly AttributeSpec[] = [
 ];
 
 /**
- * Style settings Archi stores on diagram children as `<feature name="…" value="…"/>` rather than as attributes
- * (`FEATURE_*` constants in Archi's `IDiagramModelObject.java`). The spec's second entry is the feature name.
+ * Style settings Archi stores on diagram children as `<feature name="…" value="…"/>` rather than as attributes.
+ * The spec's second entry is the feature name.
  */
 export const childFeatures: readonly AttributeSpec[] = [
   ['lineAlpha', 'lineAlpha', 'number'],
@@ -49,7 +49,6 @@ export const childFeatures: readonly AttributeSpec[] = [
   ['iconColor', 'iconColor', 'string'],
   ['deriveElementLineColor', 'deriveElementLineColor', 'boolean'],
   ['lineStyle', 'lineStyle', 'number'],
-  // TextRenderer.FEATURE_NAME in com.archimatetool.editor
   ['labelExpression', 'labelExpression', 'string'],
 ];
 
@@ -70,13 +69,11 @@ export const connectionAttributes: readonly AttributeSpec[] = [
 ];
 
 /**
- * Settings Archi stores on view connections as `<feature name="…" value="…"/>` (`FEATURE_*` constants in Archi's
- * `IDiagramModelConnection.java`). The spec's second entry is the feature name.
+ * Settings Archi stores on view connections as `<feature name="…" value="…"/>`. The spec's second entry is the feature name.
  */
 export const connectionFeatures: readonly AttributeSpec[] = [
   ['nameVisible', 'nameVisible', 'boolean'],
   ['textRelativePosition', 'textRelativePosition', 'number'],
-  // TextRenderer.FEATURE_NAME in com.archimatetool.editor
   ['labelExpression', 'labelExpression', 'string'],
 ];
 
@@ -120,7 +117,7 @@ export function readAttributes(node: object, specs: readonly AttributeSpec[]): R
     const raw = source[`@_${attribute}`];
     if (raw === undefined || raw === null) continue;
     const value = readValue(raw, kind);
-    // An empty id list is left out, as EMF does not write one.
+    // An empty id list is left out, as Archi does not write one.
     if (Array.isArray(value) && value.length === 0) continue;
     result[property] = value;
   }

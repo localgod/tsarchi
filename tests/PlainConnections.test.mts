@@ -12,9 +12,8 @@ function connectionTag(xml: string, id: string): string {
 }
 
 /**
- * Archi writes a connection that shows no relationship as a DiagramModelConnection, the declared type of
- * `sourceConnections` in archimate.ecore, so EMF leaves out its xsi:type; `archimate:Connection` is
- * DiagramModelArchimateConnection, which shows a relationship. A canvas has its own `canvas:CanvasModelConnection`.
+ * Archi writes a connection that shows no relationship without xsi:type on an ArchiMate or sketch view;
+ * `archimate:Connection` is a connection that shows a relationship. A canvas has its own `canvas:CanvasModelConnection`.
  */
 describe('connections that show no relationship', () => {
   function archimateView() {

@@ -26,7 +26,7 @@ interface Setting {
   readonly default?: StyleValue;
   /** Throws when the value is not one Archi writes for this setting on a shape of this type. */
   readonly check: (name: string, value: unknown, type: string) => void;
-  /** The types the setting applies to (from archimate.ecore and canvas.ecore); every type when left out. */
+  /** The types Archi offers the setting on; every type when left out. */
   readonly types?: ReadonlySet<string>;
   /** Whether the setting applies to this particular object, when its type alone does not tell. */
   readonly appliesTo?: (target: { archimateRelationship?: string }) => boolean;
@@ -65,7 +65,7 @@ const code =
   (name: string, value: unknown): void =>
     assertCode(name, value, codes);
 
-/** Shapes that can show an image and a text position (`Iconic` and `TextPosition` in archimate.ecore and canvas.ecore). */
+/** Shapes that Archi lets show an image and set a text position. */
 const iconic = ['DiagramObject', 'Group', 'Note', 'DiagramModelReference', 'SketchModelSticky', 'CanvasModelSticky', 'CanvasModelBlock'];
 
 const objectSettings: Readonly<Record<keyof DiagramObjectStyle, Setting>> = {

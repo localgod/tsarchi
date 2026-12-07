@@ -13,7 +13,7 @@ export interface Element {
   child?: Child[];
   /** The `<property>` entries in file order. A key may appear more than once, as Archi allows. */
   properties?: Property[];
-  /** `<feature>` entries (Archi's `IFeatures`), in file order. */
+  /** `<feature>` entries, in file order. */
   features?: Map<string, string>;
   /** Ids of the model profiles (specializations) applied to this element or relationship (`profiles` in the file). */
   profiles?: string[];

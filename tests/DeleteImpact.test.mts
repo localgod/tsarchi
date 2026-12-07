@@ -129,6 +129,29 @@ describe('deleteImpact', () => {
     expect(model.deleteImpact([other.id])).toEqual({ folders: [], elements: [], relationships: [], views: [other.id], viewObjects: [] });
     expect(model.deleteImpact([])).toEqual({ folders: [], elements: [], relationships: [], views: [], viewObjects: [] });
   });
+
+  it('should find references to a deleted view nested in views that show none of the deleted concepts', () => {
+    const model = new Archimate();
+    const target = model.createView('Target');
+    const holder = model.createView('Holder');
+    const untouched = model.createView('Untouched');
+    model.addGroup(untouched.id, 'Group', { x: 0, y: 0, width: 400, height: 140 });
+    const group = model.addGroup(holder.id, 'Group', { x: 0, y: 0, width: 400, height: 140 }, { id: 'id-group' })!;
+    model.addViewReference(holder.id, target.id, { x: 10, y: 30, width: 120, height: 55 }, { parentId: group.id, id: 'id-ref' });
+    const note = model.addNote(holder.id, 'Note', { x: 500, y: 0, width: 185, height: 80 }, { id: 'id-note' })!;
+    model.addConnection(holder.id, note.id, 'id-ref', undefined, { id: 'id-conn' });
+
+    const impact = model.deleteImpact([target.id]);
+
+    expect(impact).toEqual({
+      folders: [],
+      elements: [],
+      relationships: [],
+      views: [target.id],
+      viewObjects: [{ viewId: holder.id, ids: ['id-ref', 'id-conn'] }],
+    });
+    expectImpact(model, impact, copy => copy.deleteView(target.id), 'nested reference');
+  });
 });
 
 describe('deleteFolderImpact', () => {

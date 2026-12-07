@@ -592,8 +592,8 @@ const note = model.addNote(
 model.addConnection(view.id, note.id, group.id);
 
 // A legend lists the concepts shown in the view, with their icons and names, and Archi keeps it
-// up to date. It is a note with a legend feature; settings left out take Archi's defaults, and
-// Archi gives a new legend a size of 210 by 320
+// up to date. It is a note with a legend feature; settings left out take Archi's defaults. The
+// bounds are required: Archi makes a legend 210 by 320, the size used here
 const legend = model.addLegend(
   view.id,
   { x: 700, y: 20, width: 210, height: 320 },
@@ -728,7 +728,7 @@ TSArchi reports problems instead of silently changing the model:
 - Models are validated before saving to catch duplicate IDs, unknown types, broken relationships, broken view references, and references to missing profiles
 - Relationship types are checked against Archi's relationships matrix, including its Junction rules. `upsertRelationship()` throws for a type Archi would not allow, and `allowedRelationshipTypesBetween()` lists the types it accepts
 
-Every issue from `validateModel()` has a `severity`. Only `error` issues stop a model from being saved. `warning` issues cover models Archi still opens and saves: unnamed elements, relationships that Archi's matrix rejects (older models often have them), and diagram objects whose element the view's viewpoint does not allow (`diagram-object-not-in-viewpoint`; Archi greys them out). Elements and relationships with a type tsarchi does not know (`unknown-type`), such as content from a newer Archi or a plugin, are also warnings: they are kept as loaded and written back unchanged. `upsertElement()` and `upsertRelationship()` still throw for an unknown type.
+Every issue from `validateModel()` has a `severity`. Only `error` issues stop a model from being saved. `warning` issues cover models Archi still opens and saves: unnamed elements, relationships that Archi's matrix rejects (older models often have them), diagram objects whose element the view's viewpoint does not allow (`diagram-object-not-in-viewpoint`; Archi greys them out), and specializations with the same name, ignoring case, and concept type as another (`duplicate-profile`; Archi saves them but does not let the user create them). Elements and relationships with a type tsarchi does not know (`unknown-type`), such as content from a newer Archi or a plugin, are also warnings: they are kept as loaded and written back unchanged. `upsertElement()` and `upsertRelationship()` still throw for an unknown type.
 
 ```typescript
 const issues = model.validateModel();

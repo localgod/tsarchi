@@ -15,6 +15,7 @@ This project adheres to [Keep a CHANGELOG](http://keepachangelog.com/)
 ### Changed
 
 - Development tooling: `vite-plus` and the `vite` alias move from 1.4.0 to 1.5.1, which fixes two high-severity advisories in Vite+ ([GHSA-5qr3-w62x-jmwx](https://github.com/advisories/GHSA-5qr3-w62x-jmwx), [GHSA-p79r-mf8q-r78h](https://github.com/advisories/GHSA-p79r-mf8q-r78h)): a project `.npmrc` could make `vp` download and run an unverified package manager, or put shell commands into the output of `vp env use`. `ws`, a dependency of the test tooling, moves to 8.23.2 ([GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)). The published package is unchanged.
+- Development tooling: `vite-plus` moves to 1.10.0 and the `vite` alias to `@voidzero-dev/vite-plus-core` 8.4.2000, with vitest 5.1.2, oxlint 1.97.0 and oxfmt 0.82.0. Since `vite-plus` 1.7.0 the core's version encodes the bundled Vite version instead of matching `vite-plus`, so `npm run upgrade:vite-plus` now reads it from `vite-plus`, and it re-resolves the toolchain's lockfile entries, as npm otherwise refuses the upgrade when a tool such as vitest moves. Type-aware lint now runs on tsrs, the Rust port of the TypeScript 7 compiler that ships with `vite-plus`; `dist/` is still built by `tsc`. The published package is unchanged.
 
 ## [6.0.0] - 2026-12-07
 

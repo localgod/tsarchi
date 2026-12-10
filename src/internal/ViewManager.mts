@@ -58,6 +58,13 @@ function leftAlignedUnlessGiven(style: DiagramObjectStyle): DiagramObjectStyle {
   return { ...style, textAlignment: style.textAlignment === undefined ? TextAlignment.Left : style.textAlignment };
 }
 
+/** Throws a TypeError when the settings passed to an update method are not an object, as JavaScript callers can pass. */
+function assertPatch(patch: unknown): void {
+  if (typeof patch !== 'object' || patch === null || Array.isArray(patch)) {
+    throw new TypeError(`settings must be an object, got ${patch === null ? 'null' : Array.isArray(patch) ? 'an array' : typeof patch}`);
+  }
+}
+
 /** Throws when the view is not an ArchiMate view, the only kind Archi offers notes and legends on. */
 function assertArchimateView(viewElement: Element, what: 'notes' | 'legends'): void {
   if (viewElement.type !== 'ArchimateDiagramModel') {
@@ -350,6 +357,7 @@ export class ViewManager {
 
   /** `Archimate.updateGroup`, where it is documented. */
   updateGroup(viewId: string, groupId: string, patch: { name?: string; documentation?: string | null }): boolean {
+    assertPatch(patch);
     const group = this.findInView(viewId, groupId);
     if (!group) return false;
     if (group.type !== 'Group') throw new Error(`Diagram object ${groupId} is a ${group.type}, not a group`);
@@ -367,14 +375,15 @@ export class ViewManager {
 
   /** `Archimate.updateNote`, where it is documented. */
   updateNote(viewId: string, noteId: string, patch: { content?: string }): boolean {
+    assertPatch(patch);
     const note = this.findInView(viewId, noteId);
     if (!note) return false;
     if (note.type !== 'Note') throw new Error(`Diagram object ${noteId} is a ${note.type}, not a note`);
+    if (note.features?.has(legendFeature))
+      throw new Error(`Diagram object ${noteId} is a legend, which has no content: Archi draws its text itself`);
     const { content } = patch;
     if (content === undefined) return true;
     if (typeof content !== 'string') throw new TypeError(`content must be a string, got ${typeof content}`);
-    if (note.features?.has(legendFeature))
-      throw new Error(`Diagram object ${noteId} is a legend, which has no content: Archi draws its text itself`);
 
     if (content === '') delete note.content;
     else note.content = content;

@@ -141,7 +141,22 @@ describe('updateNote', () => {
 
     expect(() => archimate.updateNote(viewId, groupId, { content: 'A' })).toThrow(/not a note/);
     expect(() => archimate.updateNote(viewId, legendId, { content: 'A' })).toThrow(/legend/);
+    expect(() => archimate.updateNote(viewId, legendId, {})).toThrow(/legend/);
     expect(() => archimate.updateNote(viewId, noteId, { content: 1 as unknown as string })).toThrow(TypeError);
+    expect(archimate.toXml()).toBe(before);
+  });
+});
+
+describe('updateGroup and updateNote settings', () => {
+  it('throw a TypeError when the settings are not an object, as JavaScript callers can pass', () => {
+    const { archimate, viewId, groupId } = withGroup();
+    const noteId = archimate.addNote(viewId, 'Text', inner)!.id;
+    const before = archimate.toXml();
+
+    for (const settings of [undefined, null, 'Web', ['Web']]) {
+      expect(() => archimate.updateGroup(viewId, groupId, settings as never)).toThrow(/settings must be an object/);
+      expect(() => archimate.updateNote(viewId, noteId, settings as never)).toThrow(/settings must be an object/);
+    }
     expect(archimate.toXml()).toBe(before);
   });
 });

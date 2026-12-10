@@ -8,6 +8,10 @@ This project adheres to [Keep a CHANGELOG](http://keepachangelog.com/)
 
 ## [Unreleased]
 
+### Changed
+
+- Development tooling: `vite-plus` and the `vite` alias move from 1.4.0 to 1.5.1, which fixes two high-severity advisories in Vite+ ([GHSA-5qr3-w62x-jmwx](https://github.com/advisories/GHSA-5qr3-w62x-jmwx), [GHSA-p79r-mf8q-r78h](https://github.com/advisories/GHSA-p79r-mf8q-r78h)): a project `.npmrc` could make `vp` download and run an unverified package manager, or put shell commands into the output of `vp env use`. `ws`, a dependency of the test tooling, moves to 8.23.2 ([GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)). The published package is unchanged.
+
 ## [6.0.0] - 2026-12-07
 
 ### Added

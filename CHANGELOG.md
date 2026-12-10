@@ -8,6 +8,10 @@ This project adheres to [Keep a CHANGELOG](http://keepachangelog.com/)
 
 ## [Unreleased]
 
+### Added
+
+- `updateGroup(viewId, groupId, { name, documentation })` renames a group or changes its documentation, and `updateNote(viewId, noteId, { content })` changes a note's text, keeping the id, nested children and connections, so an editor can offer rename without removing and recreating the group. A setting left out is not changed. A group's name may be empty, as in a file Archi writes. `null` or `''` removes a group's documentation, and `''` removes a note's text, as `addNote` writes an empty note. Both return false when the view or the child is not found, and throw for the wrong kind of child, or for a legend, whose text Archi draws itself. Every setting is checked before any is applied ([#636](https://github.com/localgod/tsarchi/issues/636)).
+
 ## [6.0.0] - 2026-12-07
 
 ### Added

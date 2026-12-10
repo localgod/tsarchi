@@ -348,6 +348,39 @@ export class ViewManager {
     return true;
   }
 
+  /** `Archimate.updateGroup`, where it is documented. */
+  updateGroup(viewId: string, groupId: string, patch: { name?: string; documentation?: string | null }): boolean {
+    const group = this.findInView(viewId, groupId);
+    if (!group) return false;
+    if (group.type !== 'Group') throw new Error(`Diagram object ${groupId} is a ${group.type}, not a group`);
+    const { name, documentation } = patch;
+    if (name !== undefined && typeof name !== 'string') throw new TypeError(`name must be a string, got ${typeof name}`);
+    if (documentation !== undefined && documentation !== null && typeof documentation !== 'string') {
+      throw new TypeError(`documentation must be a string or null, got ${typeof documentation}`);
+    }
+
+    if (name !== undefined) group.name = name;
+    if (documentation === null || documentation === '') delete group.documentation;
+    else if (documentation !== undefined) group.documentation = documentation;
+    return true;
+  }
+
+  /** `Archimate.updateNote`, where it is documented. */
+  updateNote(viewId: string, noteId: string, patch: { content?: string }): boolean {
+    const note = this.findInView(viewId, noteId);
+    if (!note) return false;
+    if (note.type !== 'Note') throw new Error(`Diagram object ${noteId} is a ${note.type}, not a note`);
+    const { content } = patch;
+    if (content === undefined) return true;
+    if (typeof content !== 'string') throw new TypeError(`content must be a string, got ${typeof content}`);
+    if (note.features?.has(legendFeature))
+      throw new Error(`Diagram object ${noteId} is a legend, which has no content: Archi draws its text itself`);
+
+    if (content === '') delete note.content;
+    else note.content = content;
+    return true;
+  }
+
   /** `Archimate.updateConnectionStyle`, where it is documented. */
   updateConnectionStyle(viewId: string, connectionId: string, style: ConnectionStyle): boolean {
     const viewElement = this.findView(viewId);

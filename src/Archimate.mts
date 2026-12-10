@@ -1347,6 +1347,26 @@ export class Archimate {
   }
 
   /**
+   * Renames a group, or changes its documentation, keeping its id, children and connections. A setting left out is not
+   * changed. The name may be empty, as in a file Archi writes. `documentation` set to `null` or `''` removes it.
+   * Every setting is checked before any is applied. Returns false when the view or the group is not found; throws when
+   * the diagram child is not a group. Read the old values with `getView` first to undo the change.
+   */
+  public updateGroup(viewId: string, groupId: string, patch: { name?: string; documentation?: string | null }): boolean {
+    return this.viewManager.updateGroup(viewId, groupId, patch);
+  }
+
+  /**
+   * Changes the text of a note, keeping its id and connections. `content` left out is not changed, and `''` removes
+   * the text, as `addNote` does. Returns false when the view or the note is not found; throws when the diagram child is
+   * not a note, or is a legend, whose text Archi draws itself (change it with `setLegendOptions`). Read the old text
+   * with `getView` first to undo the change.
+   */
+  public updateNote(viewId: string, noteId: string, patch: { content?: string }): boolean {
+    return this.viewManager.updateNote(viewId, noteId, patch);
+  }
+
+  /**
    * Changes the appearance of a diagram child of any kind (diagram object, group, note, view reference, …), and its
    * `bounds`. A setting left out is not changed and `null` removes it, so Archi's default applies again; a value equal
    * to Archi's default is not written, as Archi does. Each setting is checked against the kind of child: `figure`, for

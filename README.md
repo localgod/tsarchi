@@ -636,6 +636,11 @@ for (const child of view?.children ?? []) {
   console.log(child.type, child.id, child.children.length, child.sourceConnections.length);
 }
 
+// Rename a group or change its documentation (null removes it), and change a note's text,
+// keeping their ids, children and connections. False when the view or the child is not found.
+model.updateGroup("view-id", "group-id", { name: "Frontend", documentation: null });
+model.updateNote("view-id", "note-id", { content: "Reviewed in Q3" });
+
 // Update diagram object styling
 model.updateDiagramObjectStyle("view-id", "object-id", {
   fillColor: "#ff6b6b",

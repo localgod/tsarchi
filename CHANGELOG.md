@@ -8,6 +8,10 @@ This project adheres to [Keep a CHANGELOG](http://keepachangelog.com/)
 
 ## [Unreleased]
 
+### Added
+
+- `updateGroup(viewId, groupId, { name, documentation })` renames a group or changes its documentation, and `updateNote(viewId, noteId, { content })` changes a note's text, keeping the id, nested children and connections, so an editor can offer rename without removing and recreating the group. A setting left out is not changed. A group's name may be empty, as in a file Archi writes. `null` or `''` removes a group's documentation, and `''` removes a note's text, as `addNote` writes an empty note. Both return false when the view or the child is not found, and throw for the wrong kind of child, or for a legend, whose text Archi draws itself. Every setting is checked before any is applied ([#636](https://github.com/localgod/tsarchi/issues/636)).
+
 ### Changed
 
 - Development tooling: `vite-plus` and the `vite` alias move from 1.4.0 to 1.5.1, which fixes two high-severity advisories in Vite+ ([GHSA-5qr3-w62x-jmwx](https://github.com/advisories/GHSA-5qr3-w62x-jmwx), [GHSA-p79r-mf8q-r78h](https://github.com/advisories/GHSA-p79r-mf8q-r78h)): a project `.npmrc` could make `vp` download and run an unverified package manager, or put shell commands into the output of `vp env use`. `ws`, a dependency of the test tooling, moves to 8.23.2 ([GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)). The published package is unchanged.
